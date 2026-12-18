@@ -67,10 +67,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         pcntl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Node.js 22 LTS for Next.js standalone servers
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
-    && rm -rf /var/lib/apt/lists/*
+# Use the same Debian-based Node runtime that built both standalone servers.
+COPY --from=storefront-builder /usr/local/bin/node /usr/local/bin/node
+RUN node --version
 
 WORKDIR /app
 
