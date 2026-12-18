@@ -101,7 +101,7 @@ class ListingAssistantTest extends TestCase
 
     public function test_index_uses_only_approved_product_paths_and_keeps_last_successful_refresh(): void
     {
-        $url = 'https://www.lenovo.com/us/en/p/laptops/lenovo-thinkpad-t14-gen-7/123';
+        $url = 'https://www.lenovo.com/us/en/p/laptops/lenovo-thinkpad-t14-gen-7-14-inch-amd/123';
         $xml = '<urlset><url><loc>'.$url.'</loc></url><url><loc>https://www.lenovo.com.other.test/us/en/p/test</loc></url>'
             .'<url><loc>https://www.lenovo.com/us/en/support/item</loc></url></urlset>';
         Http::fake(['www.lenovo.com/*' => Http::sequence()->push(gzencode($xml))->push('incomplete')]);

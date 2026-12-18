@@ -123,6 +123,8 @@ final class ManufacturerSearch
     public function matches(string $name, string $title): bool
     {
         $model = $this->model($name);
+        // Keep separators between adjacent numbers (Gen 7, 14-inch) distinct from "Gen 714".
+        $title = preg_replace('/(?<=\d)[^a-z0-9]+(?=\d)/i', '/', $title);
         $joined = preg_replace('~[^a-z0-9/]~', '', strtolower($title));
         if ($model === 'xps139300' && str_contains($joined, 'xps9300')) {
             return true;
