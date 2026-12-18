@@ -117,6 +117,11 @@ export function ProductGallery({ productName, images, className }: Props) {
             />
           </motion.div>
         </AnimatePresence>
+        {activeImage.type === "official_stock" && (
+          <span className="absolute bottom-2 left-2 rounded bg-background/90 px-2 py-1 text-xs">
+            Model reference photo
+          </span>
+        )}
 
         {/* Previous Arrow Button */}
         {total > 1 && (

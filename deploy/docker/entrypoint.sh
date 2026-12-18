@@ -110,27 +110,17 @@ echo "==> [Gadgets Garden] Seeding roles and permissions..."
 php artisan db:seed --class=RolePermissionSeeder --force
 
 echo "==> [Gadgets Garden] Ensuring owner account exists..."
-OWNER_EMAIL="${OWNER_EMAIL:-owner@gadgetsgarden.ng}"
-OWNER_PASS="${OWNER_PASSWORD:-AdminPassword123!}"
-OWNER_NAME="${OWNER_NAME:-Store Owner}"
-
-php artisan tinker --execute="
-\$email = '$OWNER_EMAIL';
-\$pass = '$OWNER_PASS';
-\$name = '$OWNER_NAME';
-\$u = \App\Models\User::firstOrNew(['email' => \$email]);
-\$u->name = \$u->name ?: \$name;
-if (!\$u->exists || !empty('$OWNER_PASS')) {
-    \$u->password = bcrypt(\$pass);
+php artisan tinker --execute='
+$email = getenv("OWNER_EMAIL") ?: "owner@gadgetsgarden.ng";
+$u = \App\Models\User::firstOrNew(["email" => $email]);
+if (!$u->exists && getenv("OWNER_PASSWORD")) {
+    $u->name = getenv("OWNER_NAME") ?: "Store Owner";
+    $u->password = bcrypt(getenv("OWNER_PASSWORD"));
+    $u->is_active = true;
+    $u->save();
+    $u->assignRole(\App\Support\Permissions::OWNER);
 }
-\$u->is_active = true;
-\$u->save();
-if (!\$u->hasRole(\App\Support\Permissions::OWNER)) {
-    \$u->assignRole(\App\Support\Permissions::OWNER);
-}
-echo 'Ensured active owner: ' . \$email . PHP_EOL;
-"
-
+'
 echo "==> [Gadgets Garden] Ensuring default categories exist..."
 php artisan tinker --execute="
 \$rows = [

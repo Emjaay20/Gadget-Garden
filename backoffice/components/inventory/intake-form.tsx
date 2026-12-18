@@ -179,6 +179,7 @@ export function IntakeForm({ slug }: { slug: string }) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="open_box">Open box</SelectItem>
                   <SelectItem value="foreign_used">Foreign used</SelectItem>
                   <SelectItem value="new">New</SelectItem>
                   <SelectItem value="refurbished">Refurbished</SelectItem>

@@ -42,6 +42,8 @@ class ProductUnit extends Model
 
     public const CONDITION_NEW = 'new';
 
+    public const CONDITION_OPEN_BOX = 'open_box';
+
     public const CONDITION_FOREIGN_USED = 'foreign_used';
 
     public const CONDITION_REFURBISHED = 'refurbished';

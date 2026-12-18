@@ -5,12 +5,25 @@ namespace App\Http\Controllers\Backoffice;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use App\Services\ListingAssistant;
 use App\Support\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class ProductEnrichmentController extends Controller
 {
+    public function previewListing(Request $request, ListingAssistant $assistant): JsonResponse
+    {
+        $input = $request->validate([
+            'name' => ['required', 'string', 'min:3', 'max:150'],
+            'source' => ['nullable', 'url:https', 'max:2048'],
+            'specs' => ['array:processor,ram_gb,storage_gb,storage_type,screen_size,resolution,graphics,color'],
+            'specs.*' => ['nullable', 'string', 'max:150'],
+        ]);
+
+        return response()->json(['data' => $assistant->preview($input)]);
+    }
+
     /**
      * POST /api/inventory/{product:slug}/enrich
      *

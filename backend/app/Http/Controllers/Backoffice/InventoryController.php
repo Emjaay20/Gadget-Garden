@@ -49,7 +49,6 @@ class InventoryController extends Controller
             ->with(['category', 'images'])
             ->orderBy('name');
 
-
         if ($search = $validated['search'] ?? null) {
             $term = '%'.str_replace('%', '\%', $search).'%';
 
@@ -150,6 +149,10 @@ class InventoryController extends Controller
             'images' => ['nullable', 'array'],
             'images.*' => ['string', 'max:2048'],
             'auto_enrich' => ['nullable', 'boolean'],
+            'first_unit' => ['sometimes', 'required', 'prohibited_unless:kind,unit', 'array:sku,condition,price'],
+            'first_unit.sku' => ['required_with:first_unit', 'string', 'max:64', 'unique:product_units,sku'],
+            'first_unit.condition' => ['required_with:first_unit', 'in:new,open_box,foreign_used,refurbished'],
+            'first_unit.price' => ['required_with:first_unit', 'integer', 'min:1', 'max:2147483647'],
         ]);
 
         if (! empty($validated['compare_at_price']) && ! empty($validated['price']) && $validated['compare_at_price'] <= $validated['price']) {
@@ -169,64 +172,89 @@ class InventoryController extends Controller
 
         $isUnit = $validated['kind'] === Product::KIND_UNIT;
 
-        $product = new Product([
-            'slug' => $slug,
-            'name' => $validated['name'],
-            'brand' => $validated['brand'],
-            'kind' => $validated['kind'],
-            'category_id' => $validated['category_id'],
-            'short_description' => $validated['short_description'] ?? null,
-            'description' => $validated['description'] ?? null,
-            'youtube_url' => $validated['youtube_url'] ?? null,
-            'properties' => $validated['properties'] ?? null,
-            'highlights' => $validated['highlights'] ?? null,
-            'warranty_months' => $validated['warranty_months'] ?? ($isUnit ? 3 : 1),
-            'low_stock_threshold' => $validated['low_stock_threshold'] ?? ($isUnit ? 2 : 5),
-            'price' => $isUnit ? null : ($validated['price'] ?? null),
-            'compare_at_price' => $isUnit ? null : ($validated['compare_at_price'] ?? null),
-            'is_active' => true,
-        ]);
+        $product = DB::transaction(function () use ($validated, $request, $slug, $isUnit) {
+            $product = new Product([
+                ...array_intersect_key($validated, array_flip([
+                    'processor', 'ram_gb', 'storage_gb', 'storage_type', 'screen_size', 'resolution', 'graphics', 'color',
+                ])),
+                'slug' => $slug,
+                'name' => $validated['name'],
+                'brand' => $validated['brand'],
+                'kind' => $validated['kind'],
+                'category_id' => $validated['category_id'],
+                'short_description' => $validated['short_description'] ?? null,
+                'description' => $validated['description'] ?? null,
+                'youtube_url' => $validated['youtube_url'] ?? null,
+                'properties' => $validated['properties'] ?? null,
+                'highlights' => $validated['highlights'] ?? null,
+                'warranty_months' => $validated['warranty_months'] ?? ($isUnit ? 3 : 1),
+                'low_stock_threshold' => $validated['low_stock_threshold'] ?? ($isUnit ? 2 : 5),
+                'price' => $isUnit ? null : ($validated['price'] ?? null),
+                'compare_at_price' => $isUnit ? null : ($validated['compare_at_price'] ?? null),
+                'is_active' => true,
+            ]);
 
-        if (! $isUnit) {
-            $product->forceFill(['stock' => 0]);
-        }
+            if (! $isUnit) {
+                $product->forceFill(['stock' => 0]);
+            }
 
-        $product->save();
+            $product->save();
 
-        // Attach direct images if provided
-        if (! empty($validated['images'])) {
-            foreach ($validated['images'] as $idx => $img) {
-                if (! empty($img)) {
-                    $product->images()->create([
-                        'path' => $img,
-                        'alt' => $product->name,
-                        'position' => $idx + 1,
-                    ]);
+            if ($isUnit && ! empty($validated['first_unit'])) {
+                $unit = $product->units()->create([
+                    ...$validated['first_unit'],
+                    'specs' => array_filter([
+                        'cpu' => $product->processor,
+                        'ram_gb' => $product->ram_gb,
+                        'storage_gb' => $product->storage_gb,
+                        'storage_type' => $product->storage_type,
+                        'screen' => trim($product->screen_size.' '.$product->resolution),
+                        'gpu' => $product->graphics,
+                    ]),
+                ]);
+                $unit->recordEvent(UnitEvent::ACQUIRED, null, ProductUnit::STATUS_AVAILABLE, [
+                    'user_id' => $request->user()->id,
+                ]);
+            }
+
+            // Attach direct images if provided
+            if (! empty($validated['images'])) {
+                foreach ($validated['images'] as $idx => $img) {
+                    if (! empty($img)) {
+                        $product->images()->create([
+                            'path' => $img,
+                            'type' => 'official_stock',
+                            'alt' => $product->name,
+                            'position' => $idx + 1,
+                        ]);
+                    }
                 }
             }
-        }
 
-        // If stocked product with opening stock requested, record double-entry restock movement
-        if (! $isUnit && ! empty($validated['opening_stock']) && $validated['opening_stock'] > 0) {
-            $product->recordStockMovement([
-                'delta' => (int) $validated['opening_stock'],
-                'reason' => StockMovement::RESTOCK,
-                'note' => 'Initial stock intake on product creation.',
-                'user_id' => $request->user()->id,
-            ]);
-        }
+            // If stocked product with opening stock requested, record double-entry restock movement
+            if (! $isUnit && ! empty($validated['opening_stock']) && $validated['opening_stock'] > 0) {
+                $product->recordStockMovement([
+                    'delta' => (int) $validated['opening_stock'],
+                    'reason' => StockMovement::RESTOCK,
+                    'note' => 'Initial stock intake on product creation.',
+                    'user_id' => $request->user()->id,
+                ]);
+            }
 
-        AuditLogger::log(
-            action: 'product_created',
-            description: "Created new product listing {$product->name} ({$product->kind})",
-            auditable: $product,
-            newValues: [
-                'name' => $product->name,
-                'brand' => $product->brand,
-                'kind' => $product->kind,
-                'category_id' => $product->category_id,
-            ]
-        );
+            AuditLogger::log(
+                action: 'product_created',
+                description: "Created new product listing {$product->name} ({$product->kind})",
+                auditable: $product,
+                newValues: [
+                    'name' => $product->name,
+                    'brand' => $product->brand,
+                    'kind' => $product->kind,
+                    'category_id' => $product->category_id,
+                ]
+            );
+
+            return $product;
+        });
 
         // Auto-enrich with images and SEO if requested
         if (! empty($validated['auto_enrich'])) {
@@ -360,8 +388,6 @@ class InventoryController extends Controller
         ]);
     }
 
-
-
     /**
      * GET /api/inventory/{product:slug}/units
      *
@@ -413,7 +439,7 @@ class InventoryController extends Controller
             'units.*.sku' => ['required', 'string', 'max:64', 'distinct', 'unique:product_units,sku'],
             'units.*.serial' => ['nullable', 'string', 'max:120'],
             'units.*.imei' => ['nullable', 'string', 'max:32'],
-            'units.*.condition' => ['required', 'in:new,foreign_used,refurbished'],
+            'units.*.condition' => ['required', 'in:new,open_box,foreign_used,refurbished'],
             'units.*.grade' => ['nullable', 'in:A,B,C'],
             'units.*.price' => ['required', 'integer', 'min:1'],
             'units.*.cost' => ['nullable', 'integer', 'min:0'],
@@ -466,7 +492,7 @@ class InventoryController extends Controller
             'price' => ['sometimes', 'integer', 'min:1'],
             'cost' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'grade' => ['sometimes', 'nullable', 'in:A,B,C'],
-            'condition' => ['sometimes', 'in:new,foreign_used,refurbished'],
+            'condition' => ['sometimes', 'in:new,open_box,foreign_used,refurbished'],
             'serial' => ['sometimes', 'nullable', 'string', 'max:120'],
             'imei' => ['sometimes', 'nullable', 'string', 'max:32'],
             'note' => ['sometimes', 'nullable', 'string', 'max:500'],

@@ -1,7 +1,7 @@
 import type { CatalogueQuery, Condition } from "@/lib/types";
 
 const SORTS = ["featured", "price_asc", "price_desc", "newest"] as const;
-const CONDITIONS: Condition[] = ["new", "foreign_used", "refurbished"];
+const CONDITIONS: Condition[] = ["new", "open_box", "foreign_used", "refurbished"];
 
 type RawSearchParams = Record<string, string | string[] | undefined>;
 

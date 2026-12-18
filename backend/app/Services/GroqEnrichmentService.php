@@ -13,8 +13,8 @@ class GroqEnrichmentService
 
     public function __construct()
     {
-        $this->apiKey = (string) env('GROQ_API_KEY', '');
-        $this->model = (string) env('GROQ_MODEL', 'openai/gpt-oss-120b');
+        $this->apiKey = (string) config('services.groq.key');
+        $this->model = (string) config('services.groq.model');
     }
 
     /**

@@ -54,10 +54,11 @@ export function discountPercent(
 
 /* ------------------------------------------------------------------ specs */
 
-export type Condition = "new" | "foreign_used" | "refurbished";
+export type Condition = "new" | "open_box" | "foreign_used" | "refurbished";
 
 export const CONDITION_LABEL: Record<Condition, string> = {
   new: "New",
+  open_box: "Open box",
   foreign_used: "Foreign used",
   refurbished: "Refurbished",
 };

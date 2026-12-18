@@ -153,6 +153,8 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     Route::middleware('permission:'.Permissions::INVENTORY_MANAGE)->group(function () {
         Route::post('/inventory', [InventoryController::class, 'store']);
+        Route::post('/inventory/listing-preview', [ProductEnrichmentController::class, 'previewListing'])
+            ->middleware('throttle:12,1');
         Route::patch('/inventory/{product:slug}', [InventoryController::class, 'update']);
         Route::delete('/inventory/{product:slug}', [InventoryController::class, 'destroy']);
         Route::post('/inventory/{product:slug}/units', [InventoryController::class, 'storeUnits']);

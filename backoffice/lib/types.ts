@@ -92,7 +92,7 @@ export type StaffUser = {
   last_login_at: string | null;
 };
 
-export type Condition = "new" | "foreign_used" | "refurbished";
+export type Condition = "new" | "open_box" | "foreign_used" | "refurbished";
 
 export type UnitSpecs = {
   cpu?: string | null;

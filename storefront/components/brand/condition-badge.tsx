@@ -44,6 +44,7 @@ export function ConditionBadge({
   `current` on the border keeps the ring in step with the text colour.
 */
 const TONE: Record<Condition, string> = {
+  open_box: "border-condition-new/30 bg-condition-new/10 text-condition-new",
   new: "border-condition-new/30 bg-condition-new/10 text-condition-new",
   foreign_used: "border-condition-used/30 bg-condition-used/10 text-condition-used",
   refurbished:
@@ -51,6 +52,7 @@ const TONE: Record<Condition, string> = {
 };
 
 const DOT: Record<Condition, string> = {
+  open_box: "bg-condition-new",
   new: "bg-condition-new",
   foreign_used: "bg-condition-used",
   refurbished: "bg-condition-refurb",

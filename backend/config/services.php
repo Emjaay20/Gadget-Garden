@@ -1,6 +1,14 @@
 <?php
 
 return [
+    'smartcrawl' => [
+        'url' => env('SMARTCRAWL_URL'),
+        'key' => env('SMARTCRAWL_API_KEY'),
+    ],
+    'groq' => [
+        'key' => env('GROQ_API_KEY'),
+        'model' => env('GROQ_MODEL', 'openai/gpt-oss-120b'),
+    ],
 
     /*
     |--------------------------------------------------------------------------

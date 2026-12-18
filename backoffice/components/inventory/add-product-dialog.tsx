@@ -1,20 +1,16 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   Plus,
-  Sparkles,
   Loader2,
   Laptop,
   Cpu,
   Package,
-  ShieldCheck,
-  Tag,
   Image as ImageIcon,
   X,
   Upload,
-  Link as LinkIcon,
 } from "lucide-react";
 
 function YoutubeIcon(props: React.SVGProps<SVGSVGElement>) {
@@ -39,6 +35,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ListingAssistant } from "./listing-assistant";
+import type { parseListing } from "@/lib/listing-import";
 
 type CategoryItem = {
   id: number;
@@ -91,14 +89,19 @@ export function AddProductDialog() {
   const [openingStock, setOpeningStock] = useState<string>("0");
   const [warrantyMonths, setWarrantyMonths] = useState<string>("3");
   const [lowStockThreshold, setLowStockThreshold] = useState<string>("2");
-  const [autoEnrich, setAutoEnrich] = useState(true);
+  const [description, setDescription] = useState("");
+  const [highlights, setHighlights] = useState("");
+  const [receiveUnit, setReceiveUnit] = useState(false);
+  const [unitPrice, setUnitPrice] = useState("");
+  const [condition, setCondition] = useState("");
+  const [sku, setSku] = useState("");
   const [shortDescription, setShortDescription] = useState("");
   const [properties, setProperties] = useState<string[]>([]);
   const [youtubeUrl, setYoutubeUrl] = useState<string>("");
   const [processor, setProcessor] = useState<string>("");
   const [ramGb, setRamGb] = useState<string>("");
   const [storageGb, setStorageGb] = useState<string>("");
-  const [storageType, setStorageType] = useState<string>("SSD");
+  const [storageType, setStorageType] = useState("");
   const [screenSize, setScreenSize] = useState<string>("");
   const [resolution, setResolution] = useState<string>("");
   const [graphics, setGraphics] = useState<string>("");
@@ -107,25 +110,50 @@ export function AddProductDialog() {
   const [imageUrlInput, setImageUrlInput] = useState<string>("");
 
   // Load categories when dialog opens
-  useEffect(() => {
-    if (!open || categories.length > 0) return;
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next || categories.length > 0 || fetchingCategories) return;
 
     setFetchingCategories(true);
     fetch("/admin/api/inventory/categories")
-      .then((res) => res.json())
+      .then((res) => {
+        if (!res.ok) throw new Error("Could not load categories");
+        return res.json();
+      })
       .then((json) => {
         if (json.data && Array.isArray(json.data)) {
           setCategories(json.data);
-          if (json.data.length > 0 && !categoryId) {
-            setCategoryId(String(json.data[0].id));
-          }
         }
       })
       .catch(() => {
         toast.error("Could not fetch categories list.");
       })
       .finally(() => setFetchingCategories(false));
-  }, [open, categories.length, categoryId]);
+  }
+
+  function fillListing(draft: ReturnType<typeof parseListing>) {
+    if (!name) setName(draft.name);
+    if (!brand) setBrand(draft.brand);
+    if (!processor) setProcessor(draft.processor);
+    if (!ramGb) setRamGb(draft.ramGb);
+    if (!storageGb) setStorageGb(draft.storageGb);
+    if (!storageType) setStorageType(draft.storageType);
+    if (!screenSize) setScreenSize(draft.screenSize);
+    if (!resolution) setResolution(draft.resolution);
+    if (!graphics) setGraphics(draft.graphics);
+    if (!color) setColor(draft.color);
+    if (!highlights) setHighlights(draft.highlights.join("\n"));
+    if (!properties.length) setProperties(draft.properties);
+    const category = categories.find(c => c.slug === draft.category) ??
+      categories.find(c => (draft.category === "gaming" && c.slug === "gaming-laptop") ||
+        (draft.category === "laptops" && c.slug === "business-laptop"));
+    if (category && !categoryId) setCategoryId(String(category.id));
+    if (kind === "unit") {
+      if (!condition) setCondition(draft.condition);
+      if (!unitPrice) setUnitPrice(draft.price);
+      if (draft.price || draft.condition) setReceiveUnit(true);
+    } else if (!price) setPrice(draft.price);
+  }
 
   // Adjust default threshold when switching kind
   function handleKindChange(newKind: "unit" | "stocked") {
@@ -226,8 +254,14 @@ export function AddProductDialog() {
         category_id: parseInt(categoryId, 10),
         warranty_months: parseInt(warrantyMonths, 10) || 0,
         low_stock_threshold: parseInt(lowStockThreshold, 10) || 2,
-        auto_enrich: autoEnrich,
+        description: description.trim() || undefined,
+        highlights: highlights.split("\n").map(line => line.trim()).filter(Boolean),
+        storage_type: storageType || null,
       };
+
+      if (kind === "unit" && receiveUnit) {
+        payload.first_unit = { sku: sku.trim(), condition, price: Number(unitPrice) };
+      }
 
       if (properties.length > 0) {
         payload.properties = properties;
@@ -240,7 +274,6 @@ export function AddProductDialog() {
       if (processor.trim()) payload.processor = processor.trim();
       if (ramGb) payload.ram_gb = parseInt(ramGb, 10);
       if (storageGb) payload.storage_gb = parseInt(storageGb, 10);
-      if (storageType.trim()) payload.storage_type = storageType.trim();
       if (screenSize.trim()) payload.screen_size = screenSize.trim();
       if (resolution.trim()) payload.resolution = resolution.trim();
       if (graphics.trim()) payload.graphics = graphics.trim();
@@ -304,11 +337,7 @@ export function AddProductDialog() {
         }
       }
 
-      toast.success(
-        autoEnrich
-          ? `Product "${name}" created with AI photos & SEO!`
-          : `Product "${name}" created successfully!`,
-      );
+      toast.success(`Product "${name}" created successfully!`);
 
       setOpen(false);
       resetForm();
@@ -343,18 +372,26 @@ export function AddProductDialog() {
     setProcessor("");
     setRamGb("");
     setStorageGb("");
-    setStorageType("SSD");
+    setStorageType("");
     setScreenSize("");
     setResolution("");
     setGraphics("");
     setColor("");
     setImages([]);
     setImageUrlInput("");
-    setAutoEnrich(true);
+    setCategoryId("");
+    setDescription("");
+    setHighlights("");
+    setReceiveUnit(false);
+    setSku("");
+    setUnitPrice("");
+    setCondition("");
+    setWarrantyMonths("3");
+    setLowStockThreshold("2");
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button size="sm" className="gap-1.5 shadow-sm">
           <Plus className="size-4" />
@@ -369,8 +406,7 @@ export function AddProductDialog() {
             Add New Product
           </DialogTitle>
           <DialogDescription>
-            Create a base catalogue listing. You can intake physical machines or
-            adjust stock immediately after creating it.
+            Import one listing or enter details manually. Review everything before saving.
           </DialogDescription>
         </DialogHeader>
 
@@ -418,6 +454,19 @@ export function AddProductDialog() {
               </button>
             </div>
           </div>
+
+          <ListingAssistant
+            name={name}
+            disabled={loading || fetchingCategories}
+            specs={{ processor, ram_gb: ramGb, storage_gb: storageGb, storage_type: storageType,
+              screen_size: screenSize, resolution, graphics, color }}
+            onFill={fillListing}
+            selected={images.map(image => image.preview)}
+            onPhoto={url => setImages(prev => [...prev, { id: url, type: "url", url, preview: url }])}
+            video={youtubeUrl}
+            onVideo={setYoutubeUrl}
+            onCopy={copy => { setShortDescription(copy.short_description); setDescription(copy.description); }}
+          />
 
           {/* Product Name */}
           <div className="space-y-1.5">
@@ -545,6 +594,7 @@ export function AddProductDialog() {
                     className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
                   >
                     <option value="">Select RAM</option>
+                    {ramGb && !["8","16","24","32","64","128"].includes(ramGb) && <option value={ramGb}>{ramGb} GB</option>}
                     <option value="8">8 GB</option>
                     <option value="16">16 GB</option>
                     <option value="24">24 GB</option>
@@ -562,7 +612,8 @@ export function AddProductDialog() {
                     onChange={(e) => setStorageGb(e.target.value)}
                     className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs shadow-xs"
                   >
-                    <option value="">Select SSD</option>
+                    <option value="">Select storage</option>
+                    {storageGb && !["256","512","1024","2048","4096"].includes(storageGb) && <option value={storageGb}>{storageGb} GB</option>}
                     <option value="256">256 GB</option>
                     <option value="512">512 GB</option>
                     <option value="1024">1 TB (1024 GB)</option>
@@ -573,6 +624,10 @@ export function AddProductDialog() {
               </div>
 
               <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label htmlFor="spec-drive" className="text-xs">Drive type</Label>
+                  <Input id="spec-drive" value={storageType} placeholder="SSD, HDD…" onChange={e => setStorageType(e.target.value)} className="h-8 text-xs" />
+                </div>
                 <div className="space-y-1">
                   <Label htmlFor="spec-screen" className="text-xs">Screen Size</Label>
                   <Input
@@ -634,7 +689,7 @@ export function AddProductDialog() {
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              Upload local photos or paste image URLs. If left empty, AI discovery will automatically find official studio photos for this model.
+              Upload actual device photos or add approved model reference links.
             </p>
 
             <input
@@ -685,8 +740,10 @@ export function AddProductDialog() {
                     key={img.id}
                     className="group relative size-16 overflow-hidden rounded-md border border-border bg-background shadow-xs"
                   >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={img.preview}
+                      referrerPolicy="no-referrer"
                       alt="Product preview"
                       className="h-full w-full object-cover"
                     />
@@ -721,6 +778,7 @@ export function AddProductDialog() {
                 className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
                 required
               >
+                <option value="">Choose a category</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -729,6 +787,34 @@ export function AddProductDialog() {
               </select>
             )}
           </div>
+
+          {kind === "unit" && (
+            <div className="space-y-3 rounded-lg border p-3 text-sm">
+              <label className="flex items-center gap-2 font-medium">
+                <input type="checkbox" checked={receiveUnit} onChange={e => setReceiveUnit(e.target.checked)} />
+                Add one device to available stock on save
+              </label>
+              {receiveUnit ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label>Stock code (SKU)
+                    <Input required maxLength={64} value={sku} placeholder="GG-M16-001" onChange={e => setSku(e.target.value)} />
+                  </label>
+                  <label>Selling price (₦)
+                    <Input required type="number" min={1} step={1} value={unitPrice} onChange={e => setUnitPrice(e.target.value)} />
+                  </label>
+                  <label>Condition
+                    <select required className="block w-full rounded-md border bg-background p-2" value={condition} onChange={e => setCondition(e.target.value)}>
+                      <option value="">Choose condition</option>
+                      <option value="open_box">Open box</option>
+                      <option value="new">New</option>
+                      <option value="foreign_used">Foreign used</option>
+                      <option value="refurbished">Refurbished</option>
+                    </select>
+                  </label>
+                </div>
+              ) : <p className="text-xs text-muted-foreground">Only the model will be saved. Add stock and selling price later.</p>}
+            </div>
+          )}
 
           {/* Stocked Specific Fields */}
           {kind === "stocked" && (
@@ -821,27 +907,10 @@ export function AddProductDialog() {
             />
           </div>
 
-          {/* AI Auto-Enrichment Toggle */}
-          <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3.5">
-            <label className="flex items-start gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={autoEnrich}
-                onChange={(e) => setAutoEnrich(e.target.checked)}
-                className="mt-0.5 rounded border-border text-emerald-600 focus:ring-emerald-500"
-              />
-              <div className="space-y-1">
-                <div className="flex items-center gap-1.5 font-medium text-xs text-foreground">
-                  <Sparkles className="size-3.5 text-emerald-600" />
-                  Auto-fill official photos & generate SEO copy with AI
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Instantly searches official OEM photography for this brand/model and
-                  generates Nigerian market SEO tags and commercial descriptions.
-                </p>
-              </div>
-            </label>
-          </div>
+          <Label htmlFor="listing-description">Product description</Label>
+          <Textarea id="listing-description" value={description} onChange={e => setDescription(e.target.value)} />
+          <Label htmlFor="listing-highlights">Highlights · one per line</Label>
+          <Textarea id="listing-highlights" value={highlights} onChange={e => setHighlights(e.target.value)} />
 
           <DialogFooter className="pt-2">
             <Button
@@ -856,7 +925,7 @@ export function AddProductDialog() {
               {loading ? (
                 <>
                   <Loader2 className="size-4 animate-spin" />
-                  {autoEnrich ? "Creating & Auto-Enriching..." : "Creating..."}
+                  Creating...
                 </>
               ) : (
                 <>

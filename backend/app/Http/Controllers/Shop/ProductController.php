@@ -34,7 +34,7 @@ class ProductController extends Controller
             'brand' => ['nullable', 'array'],
             'brand.*' => ['string', 'max:60'],
             'condition' => ['nullable', 'array'],
-            'condition.*' => ['string', 'in:new,foreign_used,refurbished'],
+            'condition.*' => ['string', 'in:new,open_box,foreign_used,refurbished'],
             'min_ram' => ['nullable', 'integer', 'min:0', 'max:512'],
             'min_storage' => ['nullable', 'integer', 'min:0', 'max:16384'],
             'min_price' => ['nullable', 'integer', 'min:0'],

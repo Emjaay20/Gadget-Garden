@@ -8,7 +8,7 @@
  * Every money value is an INTEGER OF WHOLE NAIRA. `620000` is ₦620,000.
  */
 
-export type Condition = "new" | "foreign_used" | "refurbished";
+export type Condition = "new" | "open_box" | "foreign_used" | "refurbished";
 
 export type ProductKind = "unit" | "stocked";
 
