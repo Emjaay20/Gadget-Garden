@@ -19,12 +19,13 @@ use App\Http\Controllers\Shop\ProductController;
 use App\Http\Controllers\Shop\WishlistController;
 use App\Http\Controllers\StaffController;
 use App\Support\Permissions;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Internal probe, independent of the shopper rate limit.
 Route::get('/ready', function () {
-    DB::table('migrations')->first();
+    $catalogue = app(ProductController::class)->index(Request::create('/api/shop/products', 'GET', ['per_page' => 1]));
+    abort_unless($catalogue->isSuccessful(), 503);
 
     return response('OK');
 });

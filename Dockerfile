@@ -80,7 +80,9 @@ COPY deploy/docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
 # 1. Setup Backend
-COPY backend/ /app/backend/
+# Git checkouts may inherit a restrictive umask. PHP-FPM and workers run as www-data.
+COPY --chown=root:www-data backend/ /app/backend/
+RUN chmod -R g+rX /app/backend
 COPY --from=backend-builder /build/vendor/ /app/backend/vendor/
 RUN rm -f /app/backend/bootstrap/cache/*.php && cd /app/backend && php artisan package:discover --ansi
 
