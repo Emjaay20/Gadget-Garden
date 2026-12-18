@@ -19,3 +19,6 @@ backend/storage/framework/sessions/*
 backend/storage/framework/views/*
 backend/bootstrap/cache/*.php
 ai-service
+backend/storage/app/public/*
+backend/database/*.sqlite*
+deploy/state

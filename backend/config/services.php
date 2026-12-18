@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'media' => [
+        'url' => env('GG_MEDIA_URL'),
+        'token' => env('GG_MEDIA_TOKEN'),
+        'ca' => env('DB_SSLROOTCERT'),
+    ],
     'smartcrawl' => [
         'url' => env('SMARTCRAWL_URL'),
         'key' => env('SMARTCRAWL_API_KEY'),

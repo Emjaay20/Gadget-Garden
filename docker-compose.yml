@@ -1,36 +1,18 @@
+# Manual recovery and staging only. AetherHost generates its own web service.
 services:
   app:
     build: .
+    env_file: .env
     restart: unless-stopped
-    environment:
-      APP_ENV: production
-      OWNER_PASSWORD: ${OWNER_PASSWORD:-}
-      PORT: "80"
-      SMARTCRAWL_URL: ${SMARTCRAWL_URL:-}
-      SMARTCRAWL_API_KEY: ${SMARTCRAWL_API_KEY:-}
-      GROQ_API_KEY: ${GROQ_API_KEY:-}
-      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
-      APP_URL: https://gadgetsgarden.aetherhost.com.ng
-    volumes:
-      - gg_pgdata:/var/lib/postgresql/data
-      - gg_storage:/app/backend/storage/app/public
-    mem_limit: 512m
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=aetherhost-net"
-      - "traefik.http.routers.gadgetsgarden-app.rule=Host(`gadgetsgarden.aetherhost.app`) || Host(`gadgetsgarden.aetherhost.com.ng`)"
+      - "traefik.http.routers.gadgetsgarden-app.rule=Host(`gadgetsgarden.aetherhost.app`)"
       - "traefik.http.routers.gadgetsgarden-app.entrypoints=websecure"
       - "traefik.http.routers.gadgetsgarden-app.tls.certresolver=letsencrypt"
-      - "traefik.http.services.gadgetsgarden-app.loadbalancer.server.port=80"
-    networks:
-      - aetherhost-net
+      - "traefik.http.services.gadgetsgarden-app.loadbalancer.server.port=3000"
+    networks: [aetherhost-net]
 
 networks:
   aetherhost-net:
     external: true
-
-volumes:
-  gg_pgdata:
-    name: gadgetsgarden_gg_pgdata
-  gg_storage:
-    name: gadgetsgarden_gg_storage

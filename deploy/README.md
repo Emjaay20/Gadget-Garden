@@ -1,5 +1,10 @@
 # Deploying Gadgets Garden
 
+Production uses [AetherHost automatic deployment from main](state/README.md).
+The instructions below apply only to a separate, self-managed installation.
+
+## Alternative Caddy installation
+
 Three processes behind Caddy on one box:
 
 | | Served by | Port |

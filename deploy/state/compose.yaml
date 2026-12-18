@@ -1,0 +1,74 @@
+# Install outside AetherHost's Git checkout. The app can never remove these services.
+name: gg-state
+services:
+  db:
+    image: postgres:15-bookworm
+    restart: unless-stopped
+    user: postgres
+    # Bypass automatic initdb. Only start an explicitly provisioned cluster.
+    entrypoint: [postgres]
+    command:
+      - -D
+      - /var/lib/postgresql/data
+      - -c
+      - listen_addresses=*
+      - -c
+      - hba_file=/etc/gg/pg_hba.conf
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/etc/gg/state.crt
+      - -c
+      - ssl_key_file=/etc/gg/db.key
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./pg_hba.conf:/etc/gg/pg_hba.conf:ro
+      - ./state.crt:/etc/gg/state.crt:ro
+      - ./db.key:/etc/gg/db.key:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "gadgetsgarden"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks:
+      edge:
+        aliases: [gg-db]
+
+  media:
+    image: nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    user: "33:33"
+    restart: unless-stopped
+    environment:
+      GG_MEDIA_TOKEN: ${GG_MEDIA_TOKEN:?missing media token}
+      NGINX_ENVSUBST_FILTER: ^GG_MEDIA_TOKEN$$
+      NGINX_ENVSUBST_OUTPUT_DIR: /tmp
+    volumes:
+      - uploads:/data
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./media.conf.template:/etc/nginx/templates/media.conf.template:ro
+      - ./state.crt:/etc/gg/state.crt:ro
+      - ./media.key:/etc/gg/media.key:ro
+    read_only: true
+    tmpfs: [/tmp]
+    labels:
+      - "traefik.enable=${GG_ROUTE_ENABLED:-false}"
+      - "traefik.docker.network=aetherhost-net"
+      - "traefik.http.routers.gg-legacy.rule=Host(`gadgetsgarden.aetherhost.com.ng`)"
+      - "traefik.http.routers.gg-legacy.entrypoints=websecure"
+      - "traefik.http.routers.gg-legacy.tls.certresolver=letsencrypt"
+      - "traefik.http.services.gg-legacy.loadbalancer.server.port=8080"
+    networks:
+      edge:
+        aliases: [gg-media]
+
+networks:
+  edge:
+    external: true
+    name: ${GG_NETWORK:-aetherhost-net}
+volumes:
+  db:
+    external: true
+    name: ${GG_DB_VOLUME:-gadgetsgarden_pg15}
+  uploads:
+    external: true
+    name: ${GG_IMAGE_VOLUME:-gadgetsgarden_gg_storage}

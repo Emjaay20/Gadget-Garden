@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\Permissions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -167,5 +168,32 @@ class ImageManagementTest extends TestCase
                 'url' => 'https://example.com/laptop.jpg',
             ])
             ->assertForbidden();
+    }
+
+    public function test_durable_image_store_writes_and_deletes_the_same_file(): void
+    {
+        config(['services.media.url' => 'https://gg-media:8443', 'services.media.token' => 'test']);
+        Http::fakeSequence()->push('', 201)->push('', 204);
+        [$product] = $this->productWithUnit();
+        $file = UploadedFile::fake()->image('photo.jpg');
+        $result = $this->actingAs($this->manager())
+            ->postJson("/api/inventory/{$product->slug}/images", ['image' => $file])
+            ->assertCreated();
+        $this->deleteJson('/api/inventory/images/'.$result->json('data.id'))->assertSuccessful();
+        $url = 'https://gg-media:8443/'.$file->hashName('products');
+        Http::assertSent(fn ($r) => $r->method() === 'PUT' && $r->url() === $url
+            && $r->hasHeader('Authorization', 'Bearer test') && $r->body() === $file->get());
+        Http::assertSent(fn ($r) => $r->method() === 'DELETE' && $r->url() === $url);
+    }
+
+    public function test_storage_failure_does_not_create_a_broken_listing_image(): void
+    {
+        config(['services.media.url' => 'https://gg-media:8443', 'services.media.token' => 'test']);
+        Http::fake(['*' => Http::response('', 403)]);
+        [$product] = $this->productWithUnit();
+        $this->actingAs($this->manager())
+            ->postJson("/api/inventory/{$product->slug}/images", ['image' => UploadedFile::fake()->image('photo.jpg')])
+            ->assertStatus(503);
+        $this->assertSame(0, $product->images()->count());
     }
 }

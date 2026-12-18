@@ -36,7 +36,7 @@ COPY backend/composer*.json ./
 RUN composer install --no-dev --no-scripts --optimize-autoloader --no-interaction --ignore-platform-reqs
 
 # =========================================================================
-# Stage 4: Unified Production Runtime (PHP 8.4 FPM + Nginx + PostgreSQL + Storefront + Backoffice)
+# Stage 4: Unified Production Runtime (PHP 8.4 FPM + Nginx + Storefront + Backoffice)
 # =========================================================================
 FROM php:8.4-fpm-bookworm
 
@@ -45,12 +45,10 @@ LABEL description="Gadgets Garden unified production deployment for AetherHost"
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install system dependencies & PostgreSQL
+# Install system dependencies and PostgreSQL client libraries
 RUN apt-get update && apt-get install -y --no-install-recommends \
     nginx \
     supervisor \
-    postgresql \
-    postgresql-contrib \
     curl \
     git \
     unzip \
@@ -105,9 +103,9 @@ RUN chown -R www-data:www-data /app/backend/storage /app/backend/bootstrap/cache
 
 WORKDIR /app
 
-EXPOSE 80
+EXPOSE 3000
 
 HEALTHCHECK --interval=10s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl -f http://127.0.0.1/up || exit 1
+    CMD curl -f http://127.0.0.1:3000/health || exit 1
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

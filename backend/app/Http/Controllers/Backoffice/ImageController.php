@@ -8,8 +8,10 @@ use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\ProductUnit;
 use App\Support\AuditLogger;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -105,7 +107,13 @@ class ImageController extends Controller
 
         // If stored on the public disk (not an external URL), delete the physical file
         if (! (str_starts_with($path, 'http://') || str_starts_with($path, 'https://'))) {
-            Storage::disk('public')->delete($path);
+            if (config('services.media.url')) {
+                abort_unless(preg_match('~^products/[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|webp|avif)$~D', $path), 422);
+                $response = $this->media()->delete($path);
+                abort_unless($response->successful() || $response->notFound(), 503, 'Image storage unavailable.');
+            } else {
+                Storage::disk('public')->delete($path);
+            }
         }
 
         $image->delete();
@@ -155,9 +163,28 @@ class ImageController extends Controller
     private function resolvePath(Request $request, array $validated): string
     {
         if ($request->hasFile('image')) {
-            return $request->file('image')->store('products', 'public');
+            $file = $request->file('image');
+            if (! config('services.media.url')) {
+                return $file->store('products', 'public');
+            }
+
+            $path = $file->hashName('products');
+            $response = $this->media()->withBody($file->get(), $file->getMimeType())->put($path);
+            abort_unless($response->created(), 503, 'Image storage unavailable.');
+
+            return $path;
         }
 
         return $validated['url'];
+    }
+
+    private function media(): PendingRequest
+    {
+        return Http::baseUrl(config('services.media.url'))
+            ->withToken(config('services.media.token'))
+            ->withOptions(['verify' => config('services.media.ca') ?: true])
+            ->withoutRedirecting()
+            ->connectTimeout(3)
+            ->timeout(20);
     }
 }

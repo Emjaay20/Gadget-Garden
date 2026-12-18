@@ -96,6 +96,7 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
+            'sslrootcert' => env('DB_SSLROOTCERT'),
             'sslmode' => env('DB_SSLMODE', 'prefer'),
         ],
 
