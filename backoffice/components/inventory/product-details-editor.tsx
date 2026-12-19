@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { storefrontPath } from "@/lib/storefront-url";
 import type { Product } from "@/lib/types";
 
 type Props = {
@@ -160,7 +161,17 @@ export function ProductDetailsEditor({ product }: Props) {
         throw new Error(json.message ?? "Could not save product details.");
       }
 
-      toast.success("Product details & highlights saved successfully!");
+      toast.success("Product details & pricing saved!", {
+        action: {
+          label: "View on store",
+          onClick: () =>
+            window.open(
+              storefrontPath(`/product/${encodeURIComponent(product.slug)}`),
+              "_blank",
+              "noopener,noreferrer",
+            ),
+        },
+      });
       router.refresh();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Failed to save.";

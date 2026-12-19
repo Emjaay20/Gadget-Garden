@@ -10,6 +10,7 @@ import { IntakeForm } from "@/components/inventory/intake-form";
 import { ProductDetailsEditor } from "@/components/inventory/product-details-editor";
 import { StockMovementForm } from "@/components/inventory/stock-movement-form";
 import { UnitTable } from "@/components/inventory/unit-table";
+import { ViewOnStoreButton } from "@/components/inventory/view-on-store-button";
 import { api, ApiError } from "@/lib/server/api";
 import { naira } from "@/lib/format";
 import type { Product, ProductUnit } from "@/lib/types";
@@ -63,7 +64,8 @@ export default async function InventoryDetailPage({ params }: Props) {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <ViewOnStoreButton slug={product.slug} />
           <AiEnrichmentModal
             slug={product.slug}
             productName={product.name}

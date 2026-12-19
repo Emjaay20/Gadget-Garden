@@ -20,6 +20,7 @@ import {
 import { toast } from "sonner";
 
 import { DeleteProductDialog } from "@/components/inventory/delete-product-dialog";
+import { ViewOnStoreButton } from "@/components/inventory/view-on-store-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -30,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { naira, specSummary } from "@/lib/format";
+import { storefrontPath } from "@/lib/storefront-url";
 import type { Product } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -154,7 +156,17 @@ export function InventoryTableClient({ products, meta, filters }: Props) {
       const json = await res.json();
       if (!res.ok) throw new Error(json.message || "Quick edit failed.");
 
-      toast.success(`Updated ${qeName.trim()}`);
+      toast.success(`Updated ${qeName.trim()}`, {
+        action: {
+          label: "View on store",
+          onClick: () =>
+            window.open(
+              storefrontPath(`/product/${encodeURIComponent(product.slug)}`),
+              "_blank",
+              "noopener,noreferrer",
+            ),
+        },
+      });
       setQuickEditSlug(null);
       router.refresh();
     } catch (err) {
@@ -622,6 +634,7 @@ export function InventoryTableClient({ products, meta, filters }: Props) {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center justify-end gap-1">
+                          <ViewOnStoreButton slug={product.slug} variant="icon" />
                           <Button
                             type="button"
                             variant="ghost"
