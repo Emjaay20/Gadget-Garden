@@ -8,6 +8,7 @@ use App\Http\Controllers\Backoffice\OfferController as BackofficeOfferController
 use App\Http\Controllers\Backoffice\OrderController as BackofficeOrderController;
 use App\Http\Controllers\Backoffice\ProductEnrichmentController;
 use App\Http\Controllers\Backoffice\ReportsController;
+use App\Http\Controllers\Backoffice\StoreSettingsController;
 use App\Http\Controllers\Shop\AiAssistantController;
 use App\Http\Controllers\Shop\CatalogueController;
 use App\Http\Controllers\Shop\CouponController;
@@ -155,6 +156,7 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
     Route::middleware('permission:'.Permissions::INVENTORY_VIEW)->group(function () {
         Route::get('/inventory', [InventoryController::class, 'index']);
         Route::get('/inventory/categories', [InventoryController::class, 'categories']);
+        Route::get('/inventory/export', [InventoryController::class, 'export']);
         Route::get('/inventory/movements', [InventoryController::class, 'movements']);
         Route::get('/inventory/{product:slug}', [InventoryController::class, 'show']);
         Route::get('/inventory/{product:slug}/units', [InventoryController::class, 'units']);
@@ -162,8 +164,11 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
     Route::middleware('permission:'.Permissions::INVENTORY_MANAGE)->group(function () {
         Route::post('/inventory', [InventoryController::class, 'store']);
+        Route::post('/inventory/bulk', [InventoryController::class, 'bulk']);
+        Route::post('/inventory/import', [InventoryController::class, 'import']);
         Route::post('/inventory/listing-preview', [ProductEnrichmentController::class, 'previewListing'])
             ->middleware('throttle:12,1');
+        Route::post('/inventory/{product:slug}/duplicate', [InventoryController::class, 'duplicate']);
         Route::patch('/inventory/{product:slug}', [InventoryController::class, 'update']);
         Route::delete('/inventory/{product:slug}', [InventoryController::class, 'destroy']);
         Route::post('/inventory/{product:slug}/units', [InventoryController::class, 'storeUnits']);
@@ -179,17 +184,35 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
 
         // AI Catalog Auto-Fill & Media Discovery
         Route::post('/inventory/{product:slug}/enrich', [ProductEnrichmentController::class, 'enrich']);
+
+        // Store Controls (Coupons, Delivery Zones, Categories)
+        Route::get('/store/coupons', [StoreSettingsController::class, 'coupons']);
+        Route::post('/store/coupons', [StoreSettingsController::class, 'storeCoupon']);
+        Route::patch('/store/coupons/{coupon}', [StoreSettingsController::class, 'updateCoupon']);
+        Route::delete('/store/coupons/{coupon}', [StoreSettingsController::class, 'destroyCoupon']);
+
+        Route::get('/store/delivery-zones', [StoreSettingsController::class, 'deliveryZones']);
+        Route::post('/store/delivery-zones', [StoreSettingsController::class, 'storeDeliveryZone']);
+        Route::patch('/store/delivery-zones/{deliveryZone}', [StoreSettingsController::class, 'updateDeliveryZone']);
+        Route::delete('/store/delivery-zones/{deliveryZone}', [StoreSettingsController::class, 'destroyDeliveryZone']);
+
+        Route::get('/store/categories', [StoreSettingsController::class, 'categories']);
+        Route::post('/store/categories', [StoreSettingsController::class, 'storeCategory']);
+        Route::patch('/store/categories/{category}', [StoreSettingsController::class, 'updateCategory']);
+        Route::delete('/store/categories/{category}', [StoreSettingsController::class, 'destroyCategory']);
     });
 
     // Fulfilment.
     Route::middleware('permission:'.Permissions::ORDERS_VIEW)->group(function () {
         Route::get('/orders', [BackofficeOrderController::class, 'index']);
+        Route::get('/orders/export', [BackofficeOrderController::class, 'export']);
         Route::get('/orders/{reference}', [BackofficeOrderController::class, 'show']);
     });
 
     Route::middleware('permission:'.Permissions::ORDERS_MANAGE)->group(function () {
         Route::patch('/orders/{reference}', [BackofficeOrderController::class, 'update']);
         Route::post('/orders/manual', [BackofficeOrderController::class, 'storeManual']);
+        Route::post('/orders/{reference}/notes', [BackofficeOrderController::class, 'addNote']);
         Route::post('/orders/{reference}/verify-offline-payment', [BackofficeOrderController::class, 'verifyOfflinePayment']);
     });
 

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 
 import { ManualOrderDialog } from "@/components/orders/manual-order-dialog";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { OrdersSearch } from "@/components/orders/orders-search";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/server/api";
 import { naira, shortDateTime } from "@/lib/format";
@@ -28,6 +30,7 @@ export default async function OrdersPage(props: {
   const params = await props.searchParams;
   const status = typeof params.status === "string" ? params.status : "open";
   const search = typeof params.search === "string" ? params.search : "";
+  const page = Math.max(1, Number(params.page) || 1);
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
@@ -38,11 +41,19 @@ export default async function OrdersPage(props: {
             Live queue of customer orders, in-store sales, and fulfillment.
           </p>
         </div>
-        <ManualOrderDialog />
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" asChild>
+            <a href="/admin/api/orders/export" download>
+              <Download className="size-4" />
+              Export CSV
+            </a>
+          </Button>
+          <ManualOrderDialog />
+        </div>
       </div>
 
       <Suspense fallback={<Skeleton className="mt-8 h-96" />}>
-        <OrderQueue status={status} search={search} />
+        <OrderQueue status={status} search={search} page={page} />
       </Suspense>
     </div>
   );
@@ -51,13 +62,16 @@ export default async function OrdersPage(props: {
 async function OrderQueue({
   status,
   search,
+  page,
 }: {
   status: string;
   search: string;
+  page: number;
 }) {
   const query = new URLSearchParams();
   if (status) query.set("status", status);
   if (search) query.set("search", search);
+  query.set("page", String(page));
 
   const { data, meta } = await api<Paginated<StaffOrder>>(
     `/orders${query.toString() ? `?${query}` : ""}`,
@@ -165,6 +179,45 @@ async function OrderQueue({
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {meta.total > 0 && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+          <span className="gg-numeric">
+            Showing page <strong className="text-foreground">{meta.current_page}</strong> of{" "}
+            <strong className="text-foreground">{meta.last_page}</strong> ({meta.total} orders)
+          </span>
+          <div className="flex items-center gap-1.5">
+            {meta.current_page > 1 && (
+              <Button variant="outline" size="sm" className="h-8 gap-1 text-xs" asChild>
+                <Link
+                  href={`/orders?${new URLSearchParams({
+                    ...(status ? { status } : {}),
+                    ...(search ? { search } : {}),
+                    page: String(meta.current_page - 1),
+                  }).toString()}`}
+                >
+                  <ChevronLeft className="size-3.5" />
+                  Previous
+                </Link>
+              </Button>
+            )}
+            {meta.current_page < meta.last_page && (
+              <Button variant="outline" size="sm" className="h-8 gap-1 text-xs" asChild>
+                <Link
+                  href={`/orders?${new URLSearchParams({
+                    ...(status ? { status } : {}),
+                    ...(search ? { search } : {}),
+                    page: String(meta.current_page + 1),
+                  }).toString()}`}
+                >
+                  Next
+                  <ChevronRight className="size-3.5" />
+                </Link>
+              </Button>
+            )}
+          </div>
         </div>
       )}
     </>

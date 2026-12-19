@@ -382,6 +382,85 @@ class OrderController extends Controller
     }
 
     /**
+     * POST /api/orders/{reference}/notes
+     *
+     * Appends a timestamped internal or customer-visible note to an order.
+     */
+    public function addNote(Request $request, string $reference): JsonResponse
+    {
+        $validated = $request->validate([
+            'note' => ['required', 'string', 'max:1000'],
+            'visibility' => ['nullable', 'in:internal,customer'],
+        ]);
+
+        $order = Order::where('reference', $reference)->firstOrFail();
+        $visibility = ($validated['visibility'] ?? 'internal') === 'customer' ? 'Customer' : 'Internal';
+        $author = $request->user()->name;
+        $stamp = now()->format('Y-m-d H:i');
+        $entry = "[{$stamp} · {$author} · {$visibility}] ".trim($validated['note']);
+
+        $existing = trim((string) $order->staff_note);
+        $order->staff_note = $existing ? "{$existing}\n{$entry}" : $entry;
+        $order->save();
+
+        AuditLogger::log(
+            action: 'order_note_added',
+            description: "Added {$visibility} note to order {$order->reference}",
+            auditable: $order,
+            newValues: ['visibility' => $visibility, 'note' => $validated['note']],
+        );
+
+        return response()->json([
+            'data' => new StaffOrderResource(
+                $order->fresh(['customer', 'address.zone', 'items.unit', 'payments']),
+            ),
+        ]);
+    }
+
+    /**
+     * GET /api/orders/export
+     *
+     * Streams orders as CSV for accounting and dispatch sheets.
+     */
+    public function export(Request $request)
+    {
+        $orders = Order::query()
+            ->with(['items', 'address.zone'])
+            ->latest('placed_at')
+            ->get();
+
+        $filename = 'gadgets-garden-orders-'.now()->format('Y-m-d').'.csv';
+
+        return response()->streamDownload(function () use ($orders) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, [
+                'Reference', 'Status', 'Placed At', 'Paid At', 'Customer Name',
+                'Phone', 'Email', 'Items', 'Subtotal (NGN)', 'Delivery Fee (NGN)', 'Total (NGN)', 'Delivery Zone',
+            ]);
+
+            foreach ($orders as $o) {
+                $itemSummary = $o->items->map(fn ($i) => "{$i->name} (x{$i->quantity})")->implode('; ');
+                fputcsv($out, [
+                    $o->reference,
+                    $o->status,
+                    optional($o->placed_at)->toDateTimeString() ?? '',
+                    optional($o->paid_at)->toDateTimeString() ?? '',
+                    $o->contact_name,
+                    $o->contact_phone,
+                    $o->contact_email,
+                    $itemSummary,
+                    $o->subtotal,
+                    $o->delivery_fee,
+                    $o->total,
+                    $o->address?->zone?->name ?? 'In-store / N/A',
+                ]);
+            }
+
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
      * How many orders sit in each status — drives the queue tabs.
      *
      * @return array<string, int>

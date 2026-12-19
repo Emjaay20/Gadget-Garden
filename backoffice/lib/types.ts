@@ -171,7 +171,9 @@ export type Product = {
   in_stock: boolean;
   is_low_stock: boolean;
   condition: Condition | null;
+  is_active?: boolean;
   is_featured: boolean;
+  low_stock_threshold?: number;
   images?: ProductImage[];
 };
 
@@ -255,5 +257,44 @@ export type Paginated<T> = {
     current_page: number;
     last_page: number;
     counts?: Record<string, number>;
+    facets?: {
+      brands: string[];
+      categories: Array<{ id: number; slug: string; name: string }>;
+    };
   };
+};
+
+export type StoreCoupon = {
+  id: number;
+  code: string;
+  description: string | null;
+  type: "fixed" | "percent";
+  value: number;
+  min_order_amount: number;
+  max_discount: number | null;
+  expires_at: string | null;
+  usage_limit: number | null;
+  used_count: number;
+  is_first_order_only: boolean;
+  is_active: boolean;
+};
+
+export type StoreDeliveryZone = {
+  id: number;
+  slug: string;
+  name: string;
+  fee: number;
+  free_above: number | null;
+  position: number;
+  is_active: boolean;
+};
+
+export type StoreCategory = {
+  id: number;
+  slug: string;
+  name: string;
+  description: string | null;
+  position: number;
+  is_active: boolean;
+  products_count?: number;
 };

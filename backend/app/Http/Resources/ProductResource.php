@@ -95,7 +95,9 @@ class ProductResource extends JsonResource
              */
             'condition' => $this->resolveCondition(),
 
+            'is_active' => (bool) $this->is_active,
             'is_featured' => (bool) $this->is_featured,
+            'low_stock_threshold' => (int) $this->low_stock_threshold,
             'images' => ProductImageResource::collection($this->whenLoaded('images')),
             'units' => ProductUnitResource::collection($this->whenLoaded('availableUnits')),
         ];

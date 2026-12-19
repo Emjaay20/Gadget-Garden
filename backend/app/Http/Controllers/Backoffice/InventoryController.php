@@ -40,14 +40,18 @@ class InventoryController extends Controller
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:120'],
             'kind' => ['nullable', 'in:unit,stocked'],
+            'category' => ['nullable', 'string', 'max:100'],
+            'brand' => ['nullable', 'string', 'max:80'],
+            'status' => ['nullable', 'in:active,draft,low_stock,out_of_stock'],
+            'featured' => ['nullable', 'boolean'],
             'low_stock' => ['nullable', 'boolean'],
+            'sort' => ['nullable', 'in:name_asc,name_desc,newest,price_asc,price_desc'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
         $query = Product::query()
             ->withAvailability()
-            ->with(['category', 'images'])
-            ->orderBy('name');
+            ->with(['category', 'images']);
 
         if ($search = $validated['search'] ?? null) {
             $term = '%'.str_replace('%', '\%', $search).'%';
@@ -66,38 +70,104 @@ class InventoryController extends Controller
             $query->where('kind', $kind);
         }
 
-        $paginator = $query->paginate($validated['per_page'] ?? 50)->withQueryString();
+        if ($category = $validated['category'] ?? null) {
+            $query->whereHas('category', fn ($cq) => $cq->where('slug', $category));
+        }
 
-        $products = collect($paginator->items());
+        if ($brand = $validated['brand'] ?? null) {
+            $query->where('brand', $brand);
+        }
 
-        /*
-         | Low stock is filtered AFTER pagination rather than in SQL.
-         |
-         | It compares a per-product threshold against an availability figure
-         | that is itself a correlated subquery, and expressing that in the
-         | WHERE clause would mean repeating the subquery. On a catalogue of a
-         | few hundred products this is the cheaper trade; revisit it if the
-         | catalogue reaches thousands.
-         */
-        if ($validated['low_stock'] ?? false) {
-            $products = $products->filter(function (Product $product) {
+        if ($request->filled('featured') && ($validated['featured'] ?? false)) {
+            $query->where('is_featured', true);
+        }
+
+        $status = $validated['status'] ?? null;
+        if ($status === 'active') {
+            $query->where('is_active', true);
+        } elseif ($status === 'draft') {
+            $query->where('is_active', false);
+        } elseif ($status === 'out_of_stock') {
+            $query->where(function ($q) {
+                $q->where(fn ($sq) => $sq->where('kind', Product::KIND_STOCKED)->where('stock', '<=', 0))
+                    ->orWhere(fn ($uq) => $uq->where('kind', Product::KIND_UNIT)->whereDoesntHave('units', fn ($u) => $u->where('status', ProductUnit::STATUS_AVAILABLE)));
+            });
+        }
+
+        match ($validated['sort'] ?? 'name_asc') {
+            'name_desc' => $query->orderByDesc('name'),
+            'newest' => $query->orderByDesc('created_at'),
+            'price_asc' => $query->orderByRaw('from_price asc nulls last'),
+            'price_desc' => $query->orderByRaw('from_price desc nulls last'),
+            default => $query->orderBy('name'),
+        };
+
+        $filterLowStock = ($validated['low_stock'] ?? false) || $status === 'low_stock';
+
+        if ($filterLowStock) {
+            $all = $query->get()->filter(function (Product $product) {
                 $available = $product->isUnitKind()
                     ? (int) ($product->unit_available_count ?? 0)
                     : (int) $product->stock;
 
-                return $available <= (int) $product->low_stock_threshold;
+                return $available > 0 && $available <= (int) $product->low_stock_threshold;
             })->values();
+
+            $perPage = (int) ($validated['per_page'] ?? 15);
+            $page = max(1, (int) $request->integer('page', 1));
+            $total = $all->count();
+            $lastPage = max(1, (int) ceil($total / $perPage));
+            $products = $all->slice(($page - 1) * $perPage, $perPage)->values();
+
+            return response()->json([
+                'data' => ProductResource::collection($products)->resolve(),
+                'meta' => [
+                    'total' => $total,
+                    'per_page' => $perPage,
+                    'current_page' => $page,
+                    'last_page' => $lastPage,
+                    'facets' => $this->inventoryFacets(),
+                ],
+            ]);
         }
 
+        $paginator = $query->paginate($validated['per_page'] ?? 15)->withQueryString();
+
         return response()->json([
-            'data' => ProductResource::collection($products)->resolve(),
+            'data' => ProductResource::collection($paginator->items())->resolve(),
             'meta' => [
                 'total' => $paginator->total(),
                 'per_page' => $paginator->perPage(),
                 'current_page' => $paginator->currentPage(),
                 'last_page' => $paginator->lastPage(),
+                'facets' => $this->inventoryFacets(),
             ],
         ]);
+    }
+
+    /** @return array{brands: list<string>, categories: list<array{id: int, slug: string, name: string}>} */
+    private function inventoryFacets(): array
+    {
+        $brands = Product::query()
+            ->whereNotNull('brand')
+            ->where('brand', '!=', '')
+            ->distinct()
+            ->orderBy('brand')
+            ->pluck('brand')
+            ->values()
+            ->all();
+
+        $categories = Category::query()
+            ->ordered()
+            ->get(['id', 'slug', 'name'])
+            ->map(fn (Category $c) => ['id' => (int) $c->id, 'slug' => $c->slug, 'name' => $c->name])
+            ->values()
+            ->all();
+
+        return [
+            'brands' => $brands,
+            'categories' => $categories,
+        ];
     }
 
     /**
@@ -312,6 +382,7 @@ class InventoryController extends Controller
             'highlights' => ['sometimes', 'nullable', 'array'],
             'highlights.*' => ['string', 'max:255'],
             'is_active' => ['sometimes', 'boolean'],
+            'is_featured' => ['sometimes', 'boolean'],
         ]);
 
         if (! empty($validated['compare_at_price']) && ! empty($validated['price'] ?? $product->price) && $validated['compare_at_price'] <= ($validated['price'] ?? $product->price)) {
@@ -339,6 +410,297 @@ class InventoryController extends Controller
         return response()->json([
             'message' => 'Product updated successfully.',
             'data' => (new ProductResource($product->fresh(['category', 'images'])))->resolve($request),
+        ]);
+    }
+
+    /**
+     * POST /api/inventory/{product:slug}/duplicate
+     *
+     * WooCommerce-style 1-click product clone. Starts as a draft so staff can
+     * review pricing or add physical units before publishing.
+     */
+    public function duplicate(Request $request, Product $product): JsonResponse
+    {
+        $baseName = trim($product->name).' (Copy)';
+        $baseSlug = Str::slug($baseName);
+        $slug = $baseSlug;
+        $counter = 1;
+        while (Product::where('slug', $slug)->exists()) {
+            $slug = "{$baseSlug}-{$counter}";
+            $counter++;
+        }
+
+        $copy = new Product([
+            'slug' => $slug,
+            'name' => $baseName,
+            'brand' => $product->brand,
+            'kind' => $product->kind,
+            'category_id' => $product->category_id,
+            'short_description' => $product->short_description,
+            'description' => $product->description,
+            'youtube_url' => $product->youtube_url,
+            'properties' => $product->properties,
+            'highlights' => $product->highlights,
+            'base_specs' => $product->base_specs,
+            'processor' => $product->processor,
+            'ram_gb' => $product->ram_gb,
+            'storage_gb' => $product->storage_gb,
+            'storage_type' => $product->storage_type,
+            'screen_size' => $product->screen_size,
+            'resolution' => $product->resolution,
+            'graphics' => $product->graphics,
+            'color' => $product->color,
+            'warranty_months' => $product->warranty_months,
+            'low_stock_threshold' => $product->low_stock_threshold,
+            'price' => $product->isUnitKind() ? null : $product->price,
+            'compare_at_price' => $product->isUnitKind() ? null : $product->compare_at_price,
+            'is_active' => false,
+            'is_featured' => false,
+        ]);
+
+        if (! $product->isUnitKind()) {
+            $copy->forceFill(['stock' => 0]);
+        }
+
+        $copy->save();
+
+        AuditLogger::log(
+            action: 'product_duplicated',
+            description: "Duplicated {$product->name} into {$copy->name}",
+            auditable: $copy,
+            newValues: ['source_slug' => $product->slug, 'slug' => $copy->slug],
+        );
+
+        return response()->json([
+            'message' => 'Product duplicated as draft.',
+            'data' => (new ProductResource($copy->fresh(['category', 'images'])))->resolve($request),
+        ], 201);
+    }
+
+    /**
+     * POST /api/inventory/bulk
+     *
+     * Bulk actions for selected products (publish, unpublish, feature, unfeature, delete).
+     */
+    public function bulk(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'slugs' => ['required', 'array', 'min:1', 'max:100'],
+            'slugs.*' => ['string', 'max:180'],
+            'action' => ['required', 'in:publish,unpublish,feature,unfeature,delete'],
+        ]);
+
+        $products = Product::query()->whereIn('slug', $validated['slugs'])->get();
+        $affected = 0;
+
+        DB::transaction(function () use ($products, $validated, &$affected) {
+            foreach ($products as $product) {
+                match ($validated['action']) {
+                    'publish' => $product->update(['is_active' => true]),
+                    'unpublish' => $product->update(['is_active' => false]),
+                    'feature' => $product->update(['is_featured' => true]),
+                    'unfeature' => $product->update(['is_featured' => false]),
+                    'delete' => $product->delete(),
+                };
+                $affected++;
+            }
+        });
+
+        AuditLogger::log(
+            action: 'product_bulk_'.$validated['action'],
+            description: "Bulk {$validated['action']} on {$affected} product(s)",
+            newValues: ['action' => $validated['action'], 'count' => $affected, 'slugs' => $validated['slugs']],
+        );
+
+        return response()->json([
+            'message' => "Applied {$validated['action']} to {$affected} product(s).",
+            'affected' => $affected,
+        ]);
+    }
+
+    /**
+     * GET /api/inventory/export
+     *
+     * Exports the inventory catalogue as a CSV file for Excel / accounting.
+     */
+    public function export(Request $request)
+    {
+        $products = Product::query()
+            ->withAvailability()
+            ->with(['category'])
+            ->orderBy('name')
+            ->get();
+
+        $filename = 'gadgets-garden-inventory-'.now()->format('Y-m-d').'.csv';
+
+        return response()->streamDownload(function () use ($products) {
+            $out = fopen('php://output', 'w');
+            fputcsv($out, [
+                'Name', 'Slug', 'Brand', 'Category', 'Type', 'Available',
+                'Price (NGN)', 'Compare At (NGN)', 'Active', 'Featured',
+                'Processor', 'RAM (GB)', 'Storage (GB)', 'Screen Size', 'Warranty (Months)',
+            ]);
+
+            foreach ($products as $p) {
+                $available = $p->isUnitKind() ? (int) ($p->unit_available_count ?? 0) : (int) $p->stock;
+                $price = $p->isUnitKind() ? $p->from_price : $p->price;
+                fputcsv($out, [
+                    $p->name,
+                    $p->slug,
+                    $p->brand,
+                    $p->category?->name ?? '',
+                    $p->kind === Product::KIND_UNIT ? 'Serialised' : 'Quantity',
+                    $available,
+                    $price ?? '',
+                    $p->compare_at_price ?? '',
+                    $p->is_active ? 'Yes' : 'No',
+                    $p->is_featured ? 'Yes' : 'No',
+                    $p->processor ?? '',
+                    $p->ram_gb ?? '',
+                    $p->storage_gb ?? '',
+                    $p->screen_size ?? '',
+                    $p->warranty_months,
+                ]);
+            }
+
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * POST /api/inventory/import
+     *
+     * Bulk-imports products from a CSV file (columns: name, brand, category, type, price, stock, processor, ram_gb, storage_gb, screen_size).
+     */
+    public function import(Request $request): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:csv,txt', 'max:2048'],
+        ]);
+
+        $handle = fopen($request->file('file')->getRealPath(), 'r');
+        if (! $handle) {
+            return response()->json(['message' => 'Could not read CSV file.'], 422);
+        }
+
+        $rawHeader = fgetcsv($handle);
+        if (! $rawHeader) {
+            fclose($handle);
+
+            return response()->json(['message' => 'CSV file is empty.'], 422);
+        }
+
+        $header = array_map(fn ($h) => strtolower(trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $h))), $rawHeader);
+        $categoriesBySlug = Category::all()->keyBy(fn ($c) => strtolower($c->slug));
+        $categoriesByName = Category::all()->keyBy(fn ($c) => strtolower($c->name));
+        $defaultCategory = Category::query()->ordered()->first();
+
+        $imported = 0;
+        $skipped = 0;
+        $errors = [];
+        $rowNum = 1;
+
+        while (($row = fgetcsv($handle)) !== false) {
+            $rowNum++;
+            if (count(array_filter($row, fn ($v) => trim((string) $v) !== '')) === 0) {
+                continue;
+            }
+
+            $data = [];
+            foreach ($header as $idx => $col) {
+                $data[$col] = isset($row[$idx]) ? trim((string) $row[$idx]) : '';
+            }
+
+            $name = $data['name'] ?? '';
+            $brand = $data['brand'] ?? '';
+            if (! $name || ! $brand) {
+                $skipped++;
+                $errors[] = "Row {$rowNum}: missing name or brand.";
+
+                continue;
+            }
+
+            $catKey = strtolower($data['category'] ?? '');
+            $category = $categoriesBySlug[$catKey] ?? $categoriesByName[$catKey] ?? $defaultCategory;
+            if (! $category) {
+                $skipped++;
+                $errors[] = "Row {$rowNum}: no category available.";
+
+                continue;
+            }
+
+            $rawType = strtolower($data['type'] ?? $data['kind'] ?? 'unit');
+            $kind = in_array($rawType, ['stocked', 'quantity', 'accessory'], true)
+                ? Product::KIND_STOCKED
+                : Product::KIND_UNIT;
+
+            $price = isset($data['price']) && is_numeric(str_replace(',', '', $data['price']))
+                ? (int) str_replace(',', '', $data['price'])
+                : null;
+
+            if ($kind === Product::KIND_STOCKED && (! $price || $price < 1)) {
+                $skipped++;
+                $errors[] = "Row {$rowNum} ({$name}): quantity products require a valid price.";
+
+                continue;
+            }
+
+            $baseSlug = Str::slug($name);
+            $slug = $baseSlug;
+            $c = 1;
+            while (Product::where('slug', $slug)->exists()) {
+                $slug = "{$baseSlug}-{$c}";
+                $c++;
+            }
+
+            $product = new Product([
+                'slug' => $slug,
+                'name' => $name,
+                'brand' => $brand,
+                'kind' => $kind,
+                'category_id' => $category->id,
+                'price' => $kind === Product::KIND_STOCKED ? $price : null,
+                'processor' => ($data['processor'] ?? '') ?: null,
+                'ram_gb' => is_numeric($data['ram_gb'] ?? '') ? (int) $data['ram_gb'] : null,
+                'storage_gb' => is_numeric($data['storage_gb'] ?? '') ? (int) $data['storage_gb'] : null,
+                'screen_size' => ($data['screen_size'] ?? '') ?: null,
+                'warranty_months' => is_numeric($data['warranty_months'] ?? '') ? (int) $data['warranty_months'] : 3,
+                'low_stock_threshold' => $kind === Product::KIND_UNIT ? 2 : 5,
+                'is_active' => true,
+            ]);
+
+            if ($kind === Product::KIND_STOCKED) {
+                $product->forceFill(['stock' => 0]);
+            }
+
+            $product->save();
+
+            $openingStock = is_numeric($data['stock'] ?? '') ? (int) $data['stock'] : 0;
+            if ($kind === Product::KIND_STOCKED && $openingStock > 0) {
+                $product->recordStockMovement([
+                    'delta' => $openingStock,
+                    'reason' => StockMovement::RESTOCK,
+                    'note' => 'Imported via CSV bulk upload.',
+                    'user_id' => $request->user()->id,
+                ]);
+            }
+
+            $imported++;
+        }
+
+        fclose($handle);
+
+        AuditLogger::log(
+            action: 'product_csv_imported',
+            description: "Imported {$imported} product(s) via CSV ({$skipped} skipped)",
+            newValues: ['imported' => $imported, 'skipped' => $skipped],
+        );
+
+        return response()->json([
+            'message' => "Imported {$imported} product(s)".($skipped ? " ({$skipped} skipped)." : '.'),
+            'imported' => $imported,
+            'skipped' => $skipped,
+            'errors' => array_slice($errors, 0, 10),
         ]);
     }
 

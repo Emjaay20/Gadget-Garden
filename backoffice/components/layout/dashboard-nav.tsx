@@ -11,6 +11,7 @@ import {
   LogOut,
   Package,
   ScrollText,
+  SlidersHorizontal,
   Users,
 } from "lucide-react";
 
@@ -36,6 +37,7 @@ const LINKS: Array<{
   { href: "/offers", label: "Negotiations", icon: Handshake, requires: "offers.manage" },
   { href: "/inventory", label: "Inventory", icon: Boxes, requires: "inventory.view" },
   { href: "/ledger", label: "Stock ledger", icon: ScrollText, requires: "inventory.view" },
+  { href: "/settings", label: "Store", icon: SlidersHorizontal, requires: "inventory.manage" },
   { href: "/staff", label: "Staff", icon: Users, requires: "staff.manage" },
   // Owner-only: margin exposes what the business paid.
   { href: "/reports", label: "Sales", icon: ChartLine, requires: "reports.view" },
@@ -55,7 +57,7 @@ export function DashboardNav({ user }: { user: StaffUser }) {
   }
 
   return (
-    <header className="bg-background/95 sticky top-0 z-40 border-b backdrop-blur-md">
+    <header className="bg-background/95 sticky top-0 z-40 border-b backdrop-blur-md print:hidden">
       <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-5 px-4 sm:px-6">
         <Link href="/orders" className="shrink-0 leading-none">
           <span className="block text-[17px] font-bold tracking-[-0.04em] text-foreground">

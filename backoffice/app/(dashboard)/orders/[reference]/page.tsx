@@ -5,7 +5,9 @@ import { ChevronLeft } from "lucide-react";
 
 import { FulfilmentActions } from "@/components/orders/fulfilment-actions";
 import { OfflinePaymentDialog } from "@/components/orders/offline-payment-dialog";
+import { OrderNotesPanel } from "@/components/orders/order-notes-panel";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
+import { PrintInvoiceButton } from "@/components/orders/print-invoice-button";
 import { api, ApiError } from "@/lib/server/api";
 import { margin, naira, shortDateTime, specSummary } from "@/lib/format";
 import type { StaffOrder } from "@/lib/types";
@@ -34,9 +36,27 @@ export default async function OrderPage({ params }: Props) {
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6">
+      <div className="hidden border-b pb-4 print:mb-6 print:block">
+        <div className="flex items-start justify-between">
+          <div>
+            <p className="text-lg font-bold tracking-tight">Gadgets Garden</p>
+            <p className="text-xs text-muted-foreground">
+              12 Oshitelu Street, adjacent GTBank, Computer Village, Ikeja, Lagos
+            </p>
+            <p className="text-xs text-muted-foreground">0805 694 7271 · @gadgets__garden</p>
+          </div>
+          <div className="text-right">
+            <p className="text-xs font-semibold uppercase tracking-wider">
+              Sales Receipt &amp; Warranty Waybill
+            </p>
+            <p className="gg-numeric text-sm font-semibold">{order.reference}</p>
+          </div>
+        </div>
+      </div>
+
       <Link
         href="/orders"
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
+        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm print:hidden"
       >
         <ChevronLeft className="size-4" />
         Orders
@@ -52,7 +72,10 @@ export default async function OrderPage({ params }: Props) {
             {order.paid_at && ` · Paid ${shortDateTime(order.paid_at)}`}
           </p>
         </div>
-        <OrderStatusBadge status={order.status} />
+        <div className="flex items-center gap-2.5">
+          <PrintInvoiceButton />
+          <OrderStatusBadge status={order.status} />
+        </div>
       </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_320px]">
@@ -122,16 +145,10 @@ export default async function OrderPage({ params }: Props) {
             </dl>
           </section>
 
-          {order.staff_note && (
-            <section>
-              <h2 className="text-xs font-semibold tracking-[0.14em] uppercase">
-                Notes
-              </h2>
-              <pre className="text-muted-foreground bg-muted mt-3 rounded-lg p-4 text-xs whitespace-pre-wrap">
-                {order.staff_note}
-              </pre>
-            </section>
-          )}
+          <OrderNotesPanel
+            reference={order.reference}
+            initialNotes={order.staff_note}
+          />
 
           {order.payments && order.payments.length > 0 && (
             <section>

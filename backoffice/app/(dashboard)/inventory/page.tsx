@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { AlertTriangle, ImageOff } from "lucide-react";
+import { Download } from "lucide-react";
 
-import { Skeleton } from "@/components/ui/skeleton";
 import { AddProductDialog } from "@/components/inventory/add-product-dialog";
-import { DeleteProductDialog } from "@/components/inventory/delete-product-dialog";
+import { CsvImportDialog } from "@/components/inventory/csv-import-dialog";
 import { InventorySearch } from "@/components/inventory/inventory-search";
+import { InventoryTableClient } from "@/components/inventory/inventory-table-client";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/server/api";
-import { naira, specSummary } from "@/lib/format";
 import type { Paginated, Product } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Inventory · Gadgets Garden" };
 
@@ -18,41 +17,40 @@ export default async function InventoryPage(props: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await props.searchParams;
-  const lowStock = params.low_stock === "1";
   const search = typeof params.search === "string" ? params.search : "";
+  const category = typeof params.category === "string" ? params.category : "";
+  const brand = typeof params.brand === "string" ? params.brand : "";
+  const kind = typeof params.kind === "string" ? params.kind : "";
+  const lowStock = params.low_stock === "1";
+  const status =
+    typeof params.status === "string"
+      ? params.status
+      : lowStock
+        ? "low_stock"
+        : "";
+  const featured = params.featured === "1";
+  const sort = typeof params.sort === "string" ? params.sort : "name_asc";
+  const page = Math.max(1, Number(params.page) || 1);
+  const perPage = Math.min(100, Math.max(1, Number(params.per_page) || 15));
 
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Inventory</h1>
-          <p className="text-muted-foreground text-xs mt-0.5">
-            Manage product models, machine unit shipments, and accessory stocks.
+          <p className="text-muted-foreground mt-0.5 text-sm">
+            Manage product models, serialised laptops, pricing, and bulk catalogue actions.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <nav className="flex gap-1 text-sm">
-            <Link
-              href="/inventory"
-              className={cn(
-                "rounded-md px-3 py-1.5",
-                !lowStock ? "bg-accent font-medium" : "text-muted-foreground",
-              )}
-            >
-              Everything
-            </Link>
-            <Link
-              href="/inventory?low_stock=1"
-              className={cn(
-                "rounded-md px-3 py-1.5",
-                lowStock ? "bg-accent font-medium" : "text-muted-foreground",
-              )}
-            >
-              Running low
-            </Link>
-          </nav>
-
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" size="sm" asChild>
+            <a href="/admin/api/inventory/export" download>
+              <Download className="size-4" />
+              Export CSV
+            </a>
+          </Button>
+          <CsvImportDialog />
           <AddProductDialog />
         </div>
       </div>
@@ -61,158 +59,107 @@ export default async function InventoryPage(props: {
         <InventorySearch defaultValue={search} />
       </div>
 
-      <Suspense fallback={<Skeleton className="mt-4 h-96" />}>
-        <ProductTable lowStock={lowStock} search={search} />
+      <Suspense fallback={<Skeleton className="mt-5 h-96 rounded-xl" />}>
+        <ProductTable
+          filters={{
+            search,
+            category,
+            brand,
+            kind,
+            status,
+            featured,
+            sort,
+            page,
+            perPage,
+          }}
+        />
       </Suspense>
     </div>
   );
 }
 
 async function ProductTable({
-  lowStock,
-  search,
+  filters,
 }: {
-  lowStock: boolean;
-  search: string;
+  filters: {
+    search: string;
+    category: string;
+    brand: string;
+    kind: string;
+    status: string;
+    featured: boolean;
+    sort: string;
+    page: number;
+    perPage: number;
+  };
 }) {
   const query = new URLSearchParams();
-  if (lowStock) query.set("low_stock", "1");
-  if (search) query.set("search", search);
+  if (filters.search) query.set("search", filters.search);
+  if (filters.category) query.set("category", filters.category);
+  if (filters.brand) query.set("brand", filters.brand);
+  if (filters.kind) query.set("kind", filters.kind);
+  if (filters.status) query.set("status", filters.status);
+  if (filters.featured) query.set("featured", "1");
+  if (filters.sort) query.set("sort", filters.sort);
+  query.set("page", String(filters.page));
+  query.set("per_page", String(filters.perPage));
 
-  const { data } = await api<Paginated<Product>>(
-    `/inventory${query.toString() ? `?${query}` : ""}`,
+  const { data, meta } = await api<Paginated<Product>>(
+    `/inventory?${query.toString()}`,
   );
-
-  if (data.length === 0) {
-    return (
-      <div className="mt-6 rounded-xl border bg-card py-16 text-center text-sm text-muted-foreground">
-        {lowStock ? "Nothing is running low." : "No products yet."}
-      </div>
-    );
-  }
 
   const totalUnits = data.reduce((sum, p) => sum + (p.available_count ?? 0), 0);
   const lowStockCount = data.filter((p) => p.is_low_stock).length;
 
   return (
     <>
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border bg-card px-4 py-3.5">
-          <p className="text-muted-foreground text-xs font-medium">Visible listings</p>
+          <p className="text-muted-foreground text-xs font-medium">
+            Matching listings
+          </p>
           <p className="gg-numeric mt-1 text-2xl font-semibold tracking-tight text-foreground">
-            {data.length}
+            {meta.total}
           </p>
         </div>
         <div className="rounded-xl border bg-card px-4 py-3.5">
-          <p className="text-muted-foreground text-xs font-medium">Units &amp; stock available</p>
+          <p className="text-muted-foreground text-xs font-medium">
+            Available on page
+          </p>
           <p className="gg-numeric mt-1 text-2xl font-semibold tracking-tight text-primary">
             {totalUnits}
           </p>
         </div>
         <div className="col-span-2 rounded-xl border bg-card px-4 py-3.5 sm:col-span-1">
-          <p className="text-muted-foreground text-xs font-medium">Running low</p>
+          <p className="text-muted-foreground text-xs font-medium">
+            Running low (page)
+          </p>
           <p className="gg-numeric mt-1 text-2xl font-semibold tracking-tight text-[#89662e]">
             {lowStockCount}
           </p>
         </div>
       </div>
 
-      <div className="mt-6 overflow-x-auto rounded-xl border bg-card shadow-2xs">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-muted-foreground border-b bg-muted/40 text-left">
-              <th className="px-4 py-2.5 font-medium">Product</th>
-              <th className="px-4 py-2.5 font-medium">Type</th>
-              <th className="px-4 py-2.5 text-right font-medium">Available</th>
-              <th className="px-4 py-2.5 text-right font-medium">Price</th>
-              <th className="px-4 py-2.5 font-medium">State</th>
-              <th className="px-4 py-2.5 text-right font-medium">Action</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {data.map((product) => {
-              const thumb = product.images?.[0]?.url ?? null;
-              const imageCount = product.images?.length ?? 0;
-
-              return (
-              <tr key={product.id} className="hover:bg-accent/40 transition-colors">
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-3">
-                    <Link
-                      href={`/inventory/${product.slug}`}
-                      className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/50"
-                      aria-label={`View ${product.name}`}
-                    >
-                      {thumb ? (
-                        <>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={thumb}
-                            alt={product.name}
-                            className="size-full object-cover"
-                            loading="lazy"
-                          />
-                          {imageCount > 1 && (
-                            <span className="absolute right-0.5 bottom-0.5 rounded bg-black/70 px-1 text-[9px] font-medium text-white">
-                              +{imageCount - 1}
-                            </span>
-                          )}
-                        </>
-                      ) : (
-                        <ImageOff className="text-muted-foreground/60 size-4" />
-                      )}
-                    </Link>
-                    <div className="min-w-0">
-                      <Link
-                        href={`/inventory/${product.slug}`}
-                        className="font-medium text-primary hover:underline"
-                      >
-                        {product.name}
-                      </Link>
-                      <div className="text-muted-foreground text-xs">
-                        {product.brand}
-                        {specSummary(product.summary_specs) &&
-                          ` · ${specSummary(product.summary_specs)}`}
-                      </div>
-                    </div>
-                  </div>
-                </td>
-              <td className="text-muted-foreground px-4 py-3">
-                {product.kind === "unit" ? "Serialised" : "Quantity"}
-              </td>
-              <td className="gg-numeric px-4 py-3 text-right font-medium">
-                {product.available_count}
-              </td>
-              <td className="gg-numeric text-muted-foreground px-4 py-3 text-right">
-                {product.from_price === null ? "—" : naira(product.from_price)}
-              </td>
-              <td className="px-4 py-3">
-                {product.available_count === 0 ? (
-                  <span className="text-destructive text-xs font-medium">
-                    Out of stock
-                  </span>
-                ) : product.is_low_stock ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-                    <AlertTriangle className="size-3" />
-                    Low
-                  </span>
-                ) : (
-                  <span className="text-muted-foreground text-xs">In stock</span>
-                )}
-              </td>
-              <td className="px-4 py-3 text-right">
-                <DeleteProductDialog
-                  slug={product.slug}
-                  productName={product.name}
-                  triggerVariant="icon"
-                />
-              </td>
-            </tr>
-              );
-            })}
-        </tbody>
-      </table>
-    </div>
+      <InventoryTableClient
+        products={data}
+        meta={{
+          total: meta.total,
+          per_page: meta.per_page ?? filters.perPage,
+          current_page: meta.current_page,
+          last_page: meta.last_page,
+          facets: meta.facets,
+        }}
+        filters={{
+          search: filters.search,
+          category: filters.category,
+          brand: filters.brand,
+          kind: filters.kind,
+          status: filters.status,
+          featured: filters.featured,
+          sort: filters.sort,
+          perPage: filters.perPage,
+        }}
+      />
     </>
   );
 }
