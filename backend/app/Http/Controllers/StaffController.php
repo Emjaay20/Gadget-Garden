@@ -34,16 +34,9 @@ class StaffController extends Controller
     /**
      * POST /api/staff
      *
-     * The create-staff form collects name, email, role and phone — there is no
-     * password field. Rather than filling that gap with a default (anyone who
-     * knew a new colleague's email could then sign in as them), a random
-     * 16-character password is generated and returned ONCE in
-     * `meta.temporary_password` for the owner to hand over in person.
-     *
-     * This is a stopgap. The destination is an emailed invitation carrying a
-     * single-use set-your-password token, which belongs with the mail work in
-     * phase 8 — at which point `meta.temporary_password` should disappear rather
-     * than linger.
+     * Owners can supply an initial password. An omitted password generates
+     * a random 16-character one. The creation response includes the initial
+     * credential in `meta.temporary_password` for the owner to hand over.
      */
     public function store(StoreStaffRequest $request): JsonResponse
     {

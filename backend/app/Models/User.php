@@ -14,10 +14,8 @@ use Spatie\Permission\Traits\HasRoles;
 /**
  * A staff member.
  *
- * `password` is deliberately absent from `#[Fillable]`: staff are created
- * without one (a random temporary password is generated — see StaffController)
- * and it is only ever set explicitly. That way a stray `password` key in a PATCH
- * body cannot silently reset a colleague's credentials.
+ * The controller sets validated or generated passwords explicitly.
+ * Excluding `password` from mass assignment keeps other fields independent.
  */
 #[Fillable(['name', 'email', 'phone', 'is_active'])]
 #[Hidden(['password', 'remember_token'])]

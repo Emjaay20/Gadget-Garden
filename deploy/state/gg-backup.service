@@ -2,6 +2,7 @@
 Description=Back up Gadgets Garden PostgreSQL and media
 After=docker.service
 Requires=docker.service
+OnSuccess=gg-offsite.service
 
 [Service]
 Type=oneshot

@@ -33,7 +33,12 @@ stable because the alias points to aetherhost-gadgetsgarden-app-1.
   and `./backup.sh`. The daily systemd timer runs at 02:15 UTC and retains
   roughly two weeks under /srv/aetherhost/backups/gadgetsgarden-daily.
   Check `systemctl status gg-backup.timer` and `journalctl -u gg-backup.service`.
-  These are same-host backups. Arrange encrypted off-host copies separately.
+  On success, systemd starts `gg-offsite.service`. It sends an encrypted
+  archive to the dedicated Google Drive folder, downloads it for a SHA-256
+  comparison, then expires matching archives older than 90 days. Failed
+  transfers retry twice at ten minute intervals. Check both units separately
+  with `journalctl -u gg-backup.service -u gg-offsite.service`. A successful
+  local dump alone does not confirm the remote upload.
 - Check the deployed revision against GitHub and probe /health, /shop,
   /admin/login and a stored product image on both hostnames. The Docker runtime
   may briefly interrupt requests as the web container is replaced.
@@ -45,6 +50,39 @@ stable because the alias points to aetherhost-gadgetsgarden-app-1.
 - Changes to this directory require a separate, deliberate host update. Copy
   tracked files without replacing local keys or environment files. Keep the
   directory root-only. Inspect the diff before running `docker compose up -d`.
+
+## Encrypted offsite copies
+
+Install GnuPG and rclone on the host. Configure the existing Google Drive
+remote in a root-only rclone config. In /etc/aetherhost/gg-backup.env set
+RCLONE_CONFIG to its absolute path and GG_DRIVE to
+`gdrive:gadgetsgarden-encrypted` (replace gdrive with the configured remote).
+Use a separate randomly generated passphrase in
+/etc/aetherhost/gg-backup-password. Keep both files root-owned, mode 0600.
+Keep another copy of the passphrase away from the server and the Drive account.
+Do not regenerate it during deployments. Previous archives require the original
+passphrase.
+
+Install gg-offsite.service together with gg-backup.service and gg-backup.timer.
+Run `systemctl daemon-reload`, then `systemctl start gg-backup.service` and check
+the offsite journal for the verified archive name. To retry only the most
+recent local backup, run `systemctl start gg-offsite.service`. A retry reuses
+the original ciphertext and refuses to replace a different remote file.
+
+For recovery, download the chosen garden-YYYYMMDDTHHMMSSZ.tar.gpg file
+from the dedicated Drive folder into a private, empty directory on the
+recovery node. Set `archive` to its filename. With the saved passphrase
+available through the GnuPG prompt, run the following commands in Bash.
+
+```bash
+set -euo pipefail
+umask 077
+gpg --output snapshot.tar --decrypt "$archive"
+tar xf snapshot.tar store.dump uploads.tgz app-key.env SHA256SUMS
+sha256sum --check --strict SHA256SUMS
+```
+
+Continue only if decryption and all three checks succeed.
 
 ## Recovery on an isolated node
 
@@ -65,5 +103,6 @@ stable because the alias points to aetherhost-gadgetsgarden-app-1.
 5. Start the state project, check `./verify.sh`, then test the web image with
    web.env on the isolated network. Reapply the verified credentials in the
    AetherHost vault, preserving other variables. Enable the legacy route with
-   GG_ROUTE_ENABLED=true only at cutover. Install gg-backup.service and
-   gg-backup.timer in /etc/systemd/system and enable the timer.
+   GG_ROUTE_ENABLED=true only at cutover. Install gg-backup.service,
+   gg-offsite.service and gg-backup.timer in /etc/systemd/system and
+   enable the timer after restoring the offsite configuration.

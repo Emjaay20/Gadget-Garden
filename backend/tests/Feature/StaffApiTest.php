@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Support\Permissions;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class StaffApiTest extends TestCase
@@ -84,22 +85,47 @@ class StaffApiTest extends TestCase
         $this->assertNotSame($first, $second);
     }
 
-    public function test_a_password_in_the_request_body_is_ignored(): void
+    public function test_owner_can_set_a_valid_initial_password_for_staff(): void
     {
-        $this->actingAs($this->owner())
-            ->postJson('/api/staff', [
-                'name' => 'Sneaky',
-                'email' => 'sneaky@test.test',
-                'role' => Permissions::SALES,
-                'password' => 'chosen-by-the-caller',
-            ])->assertCreated();
+        $credentials = ['email' => 'new-sales@test.test', 'password' => 'chosen-by-the-owner'];
+        $this->actingAs($this->owner())->postJson('/api/staff', [
+            ...$credentials,
+            'name' => 'New Salesperson',
+            'role' => Permissions::SALES,
+        ])->assertCreated()->assertJsonMissingPath('data.password');
 
+        $account = User::where('email', $credentials['email'])->sole();
+        $this->assertTrue(Hash::check($credentials['password'], $account->password));
         $this->forgetAuth();
 
-        $this->postJson('/api/login', [
-            'email' => 'sneaky@test.test',
-            'password' => 'chosen-by-the-caller',
-        ])->assertStatus(422);
+        $this->postJson('/api/login', [...$credentials, 'password' => 'wrong-password'])
+            ->assertUnprocessable();
+        $this->postJson('/api/login', $credentials)
+            ->assertOk()->assertJsonPath('data.user.id', (string) $account->id);
+    }
+
+    public function test_initial_staff_password_must_have_at_least_eight_characters(): void
+    {
+        $this->actingAs($this->owner())->postJson('/api/staff', [
+            'name' => 'New Salesperson',
+            'email' => 'short@test.test',
+            'role' => Permissions::SALES,
+            'password' => '1234567',
+        ])->assertUnprocessable()->assertJsonValidationErrors('password');
+
+        $this->assertDatabaseMissing('users', ['email' => 'short@test.test']);
+    }
+
+    public function test_manager_cannot_create_staff_with_custom_credentials(): void
+    {
+        $this->actingAs($this->manager())->postJson('/api/staff', [
+            'name' => 'New Salesperson',
+            'email' => 'unauthorized@test.test',
+            'role' => Permissions::SALES,
+            'password' => 'chosen-by-manager',
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('users', ['email' => 'unauthorized@test.test']);
     }
 
     public function test_deactivating_staff_revokes_their_tokens_in_the_same_request(): void

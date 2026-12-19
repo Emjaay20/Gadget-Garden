@@ -1,0 +1,14 @@
+[Unit]
+Description=Encrypt and upload the latest Gadgets Garden backup
+Wants=network-online.target
+After=network-online.target gg-backup.service
+StartLimitIntervalSec=2h
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/srv/aetherhost/state/gadgetsgarden/offsite.sh backup
+TimeoutStartSec=1h
+Restart=on-failure
+RestartSec=10min
