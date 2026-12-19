@@ -30,7 +30,12 @@ export function AddToCart({
   if (inCart) {
     return (
       <div className="flex flex-col gap-3 sm:flex-row">
-        <Button asChild size="lg" variant="outline" className="flex-1">
+        <Button
+          asChild
+          size="lg"
+          variant="outline"
+          className="h-12 w-full sm:flex-1"
+        >
           <Link href="/cart">
             <Check className="size-4" />
             In your cart — view cart
@@ -44,7 +49,7 @@ export function AddToCart({
     <div className="flex flex-col gap-3 sm:flex-row">
       <Button
         size="lg"
-        className="flex-1"
+        className="h-12 w-full sm:flex-1"
         onClick={() => {
           addUnit(unitId);
           toast.success("Added to cart", {
@@ -77,7 +82,7 @@ export function AddProductToCart({
     <div className="flex flex-col gap-3 sm:flex-row">
       <Button
         size="lg"
-        className="flex-1"
+        className="h-12 w-full sm:flex-1"
         onClick={() => {
           addProduct(productId);
           toast.success("Added to cart", {

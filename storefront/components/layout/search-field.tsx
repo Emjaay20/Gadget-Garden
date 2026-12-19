@@ -22,7 +22,9 @@ export function SearchField({ className }: { className?: string }) {
     event.preventDefault();
 
     const trimmed = value.trim();
-    router.push(trimmed ? `/shop?search=${encodeURIComponent(trimmed)}` : "/shop");
+    router.push(
+      trimmed ? `/shop?search=${encodeURIComponent(trimmed)}` : "/shop",
+    );
   }
 
   return (
@@ -35,12 +37,12 @@ export function SearchField({ className }: { className?: string }) {
           onChange={(event) => setValue(event.target.value)}
           placeholder="Search laptops, brands, specs…"
           aria-label="Search products"
-          className="border-input bg-background placeholder:text-muted-foreground focus-visible:ring-ring h-10 w-full rounded-full border pr-11 pl-4 text-sm focus-visible:ring-2 focus-visible:outline-none"
+          className="border-input bg-white placeholder:text-muted-foreground focus-visible:ring-ring h-10 w-full rounded-md border pr-12 pl-4 text-sm focus-visible:ring-2 focus-visible:outline-none"
         />
         <button
           type="submit"
           aria-label="Search"
-          className="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 grid w-11 place-items-center rounded-full"
+          className="bg-primary hover:bg-primary/90 text-primary-foreground absolute inset-y-0 right-0 grid w-11 place-items-center rounded-r-md"
         >
           <Search className="size-4" />
         </button>

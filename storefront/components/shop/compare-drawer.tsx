@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeftRight,
-  Check,
   Cpu,
   HardDrive,
   Layers,
@@ -13,7 +12,6 @@ import {
   ShoppingCart,
   Trash2,
   X,
-  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -28,6 +26,7 @@ import {
 import { BatteryBadge } from "@/components/brand/battery-badge";
 import { ConditionBadge } from "@/components/brand/condition-badge";
 import { MakeAnOfferModal } from "@/components/shop/make-an-offer-modal";
+import { productLink } from "@/lib/garden";
 import { useCart } from "@/lib/cart-store";
 import { useCompare, type CompareItem } from "@/lib/compare-store";
 import { naira, warrantyLabel } from "@/lib/format";
@@ -336,7 +335,7 @@ export function CompareDrawer() {
                           className="w-full text-xs"
                         >
                           <Link
-                            href={`/product/${item.productSlug}`}
+                            href={productLink(item.productSlug, item.unitSku)}
                             onClick={() => setOpenModal(false)}
                           >
                             Full Details

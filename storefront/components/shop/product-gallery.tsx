@@ -2,10 +2,10 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
-import { ChevronLeft, ChevronRight, Eye, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 
-import { LogoMark } from "@/components/brand/logo";
+import { PhotoRequest } from "@/components/shop/product-image";
 import type { ProductImage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -81,8 +81,7 @@ export function ProductGallery({ productName, images, className }: Props) {
     return (
       <div className={cn("lg:sticky lg:top-32 lg:self-start", className)}>
         <div className="bg-muted relative aspect-[4/3] overflow-hidden rounded-2xl flex flex-col items-center justify-center border border-border/60">
-          <LogoMark className="size-16 opacity-20" />
-          <p className="text-muted-foreground text-xs mt-3">Photograph coming soon</p>
+          <PhotoRequest name={productName} />
         </div>
       </div>
     );
@@ -91,10 +90,12 @@ export function ProductGallery({ productName, images, className }: Props) {
   const activeImage = images[activeIndex] ?? images[0];
 
   return (
-    <div className={cn("lg:sticky lg:top-32 lg:self-start select-none", className)}>
+    <div
+      className={cn("lg:sticky lg:top-32 lg:self-start select-none", className)}
+    >
       {/* Main Showcase Stage */}
       <div
-        className="group relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border/60 bg-muted/30 shadow-sm"
+        className="group relative aspect-[4/3] w-full overflow-hidden rounded-2xl border border-border/60 bg-white"
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
       >
@@ -113,7 +114,7 @@ export function ProductGallery({ productName, images, className }: Props) {
               fill
               sizes="(min-width: 1024px) 50vw, 100vw"
               priority={activeIndex === 0}
-              className="object-contain"
+              className="object-contain p-5 sm:p-8"
             />
           </motion.div>
         </AnimatePresence>

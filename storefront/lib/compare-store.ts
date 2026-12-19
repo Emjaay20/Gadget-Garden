@@ -19,14 +19,15 @@ export type CompareItem = {
 
 const STORAGE_KEY = "gg_compare_v1";
 const listeners = new Set<() => void>();
-let cachedSnapshot: readonly CompareItem[] = [];
+const emptySnapshot: readonly CompareItem[] = [];
+let cachedSnapshot = emptySnapshot;
 
 function getSnapshot(): readonly CompareItem[] {
   return cachedSnapshot;
 }
 
 function getServerSnapshot(): readonly CompareItem[] {
-  return [];
+  return emptySnapshot;
 }
 
 function subscribe(callback: () => void): () => void {
@@ -76,11 +77,16 @@ export function useCompare() {
 
   const addItem = useCallback((item: CompareItem) => {
     const current = getSnapshot();
-    if (current.some((i) => i.productId === item.productId && i.unitSku === item.unitSku)) {
+    if (
+      current.some(
+        (i) => i.productId === item.productId && i.unitSku === item.unitSku,
+      )
+    ) {
       return;
     }
     // Limit to max 3 items for side-by-side comparison
-    const updated = current.length >= 3 ? [...current.slice(1), item] : [...current, item];
+    const updated =
+      current.length >= 3 ? [...current.slice(1), item] : [...current, item];
     write(updated);
   }, []);
 

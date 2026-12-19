@@ -7,6 +7,7 @@ import { AlertTriangle, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { ConditionBadge } from "@/components/brand/condition-badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { productLink } from "@/lib/garden";
 import { useCart } from "@/lib/cart-store";
 import { naira, specSummary } from "@/lib/format";
 import { resolveCart, type ResolvedCart } from "@/lib/shop-client";
@@ -111,7 +112,7 @@ export function CartView() {
 
               <h2 className="mt-1.5 font-semibold">
                 <Link
-                  href={`/product/${line.product_slug}`}
+                  href={productLink(line.product_slug, line.sku)}
                   className="hover:underline"
                 >
                   {line.name}

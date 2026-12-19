@@ -3,8 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import {
-  Bot,
-  Sparkles,
+  MessageSquareText,
   Send,
   Loader2,
   CheckCircle2,
@@ -16,7 +15,6 @@ import {
   HardDrive,
   Monitor,
   Gamepad2,
-  Tag,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -30,6 +28,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+import { productLink } from "@/lib/garden";
 import { useCart } from "@/lib/cart-store";
 import { naira } from "@/lib/format";
 import {
@@ -51,19 +50,23 @@ type ChatMessage = {
 const PROMPT_SUGGESTIONS = [
   {
     label: "💻 Software Engineering (₦500k – ₦750k)",
-    prompt: "I need a high performance laptop for software engineering and docker under 750k with at least 16GB RAM.",
+    prompt:
+      "I need a high performance laptop for software engineering and docker under 750k with at least 16GB RAM.",
   },
   {
     label: "🎮 Gaming & 3D (Blender / Dedicated GPU)",
-    prompt: "Looking for a high performance machine with dedicated RTX GPU for gaming and 3D rendering.",
+    prompt:
+      "Looking for a high performance machine with dedicated RTX GPU for gaming and 3D rendering.",
   },
   {
     label: "🔋 90%+ Battery Health for Commute & University",
-    prompt: "I need a lightweight laptop with 90%+ battery health for university coding and long commutes.",
+    prompt:
+      "I need a lightweight laptop with 90%+ battery health for university coding and long commutes.",
   },
   {
     label: "💰 Clean Workhorse Under ₦550,000",
-    prompt: "Show me your cleanest Grade A laptop under 550k for office multitasking and Excel.",
+    prompt:
+      "Show me your cleanest Grade A laptop under 550k for office multitasking and Excel.",
   },
 ];
 
@@ -75,7 +78,7 @@ export function AiAssistantDrawer() {
     {
       id: "initial-greeting",
       sender: "assistant",
-      text: "Hello! I am your Gadgets Garden showroom consultant. Tell me what you need—your workflow (coding, gaming, office), preferred budget, or specs—and I will match you with certified, in-stock machines from our Computer Village inventory.",
+      text: "Hello! I am your Gadgets Garden showroom consultant. Tell me what you need—your workflow (coding, gaming, office), preferred budget, or specs—and I will match you with in-stock machines from our Computer Village inventory.",
       timestamp: "Just now",
     },
   ]);
@@ -94,7 +97,7 @@ export function AiAssistantDrawer() {
     if (!textToSend || loading) return;
 
     const userMessage: ChatMessage = {
-      id: `user-${Date.now()}`,
+      id: `user-${messages.length}`,
       sender: "user",
       text: textToSend,
       timestamp: "Just now",
@@ -108,7 +111,7 @@ export function AiAssistantDrawer() {
       const response = await askAiAssistant({ query: textToSend });
 
       const assistantMessage: ChatMessage = {
-        id: `assistant-${Date.now()}`,
+        id: `assistant-${messages.length}`,
         sender: "assistant",
         text: response.message,
         timestamp: "Just now",
@@ -121,7 +124,7 @@ export function AiAssistantDrawer() {
       setMessages((prev) => [
         ...prev,
         {
-          id: `assistant-error-${Date.now()}`,
+          id: `assistant-error-${messages.length}`,
           sender: "assistant",
           text: "I had trouble scanning our inventory servers just now. Please try again or check our catalogue tab.",
           timestamp: "Just now",
@@ -148,15 +151,19 @@ export function AiAssistantDrawer() {
       <SheetTrigger asChild>
         <button
           type="button"
-          aria-label="Open AI Laptop Matchmaker"
-          className="group fixed right-5 bottom-6 z-40 flex items-center gap-2.5 rounded-full bg-neutral-900 px-4 py-3 text-sm font-medium text-white shadow-xl ring-1 ring-white/20 transition-all hover:scale-105 hover:bg-neutral-800 active:scale-95 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+          aria-label="Open GG Assistant"
+          className="group fixed right-5 bottom-5 z-40 flex items-center gap-2.5 rounded-full border border-white/15 bg-primary px-3.5 py-2.5 text-sm font-medium text-white shadow-[0_12px_30px_rgba(21,62,50,0.28)] transition-[background-color,transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:bg-[#1e5240] hover:shadow-[0_16px_36px_rgba(21,62,50,0.34)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#ac813f] md:pr-5 md:pl-3.5"
         >
-          <span className="relative flex size-2.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex size-2.5 rounded-full bg-emerald-500 dark:bg-white"></span>
+          <span className="relative flex size-7 items-center justify-center rounded-full bg-white/12 text-[#f3e3c3] transition-colors group-hover:bg-white/18">
+            <MessageSquareText className="size-3.5 stroke-[2]" />
+            <span
+              aria-hidden="true"
+              className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-emerald-400 ring-2 ring-primary"
+            />
           </span>
-          <Sparkles className="size-4 text-emerald-400 dark:text-white" />
-          <span className="font-semibold tracking-tight">Ask GG Assistant</span>
+          <span className="hidden font-semibold tracking-tight md:inline">
+            Ask GG Assistant
+          </span>
         </button>
       </SheetTrigger>
 
@@ -167,15 +174,15 @@ export function AiAssistantDrawer() {
       >
         <SheetHeader className="border-border bg-muted/40 border-b px-5 py-4 text-left">
           <div className="flex items-center gap-2.5">
-            <div className="rounded-lg bg-emerald-600/10 p-2 text-emerald-600 dark:text-emerald-400">
-              <Bot className="size-5" />
+            <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-[#f3e3c3]">
+              <MessageSquareText className="size-4 stroke-[2]" />
             </div>
             <div>
               <SheetTitle className="text-base font-semibold">
-                Laptop Matchmaker
+                GG Assistant
               </SheetTitle>
               <SheetDescription className="text-xs">
-                Real-time stock consultation for Lagos Computer Village
+                Showroom laptop consultation · Ikeja Computer Village
               </SheetDescription>
             </div>
           </div>
@@ -219,12 +226,13 @@ export function AiAssistantDrawer() {
                                 Grade {item.grade}
                               </span>
                             )}
-                            {item.specs && typeof item.specs.battery_health === "number" && (
-                              <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
-                                <BatteryCharging className="size-3" />
-                                {item.specs.battery_health}% Battery
-                              </span>
-                            )}
+                            {item.specs &&
+                              typeof item.specs.battery_health === "number" && (
+                                <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                                  <BatteryCharging className="size-3" />
+                                  {item.specs.battery_health}% Battery
+                                </span>
+                              )}
                           </div>
                           <h4 className="mt-1 font-semibold leading-snug">
                             {item.product_name}
@@ -321,7 +329,7 @@ export function AiAssistantDrawer() {
                           className="gap-1 text-xs"
                         >
                           <Link
-                            href={`/product/${item.product_slug}`}
+                            href={productLink(item.product_slug, item.unit_sku)}
                             onClick={() => setOpen(false)}
                           >
                             Specs

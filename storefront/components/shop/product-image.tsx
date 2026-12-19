@@ -1,17 +1,18 @@
 import Image from "next/image";
 
-import { LogoMark } from "@/components/brand/logo";
+import { Camera } from "lucide-react";
 import type { ProductImage as ProductImageType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/**
- * Product photography, with a branded fallback.
- *
- * The fallback is not decoration: the catalogue is being built before the
- * client's photography has arrived (DESIGN.md §6), and a grid of broken image
- * icons makes it impossible to judge the layout. A ghosted logo on the tile
- * grey reads as intentional and keeps the card's proportions honest.
- */
+export function PhotoRequest({ name }: { name: string }) {
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-center text-primary">
+      <Camera className="size-8" strokeWidth={1.25} />
+      <span className="text-xs font-medium">Photos on request</span>
+      <span className="sr-only">{name}</span>
+    </div>
+  );
+}
 export function ProductImage({
   image,
   alt,
@@ -30,9 +31,9 @@ export function ProductImage({
       <div
         className={cn("bg-muted grid place-items-center", className)}
         role="img"
-        aria-label={`${alt} — photograph coming soon`}
+        aria-label={`${alt} — photos on request`}
       >
-        <LogoMark className="size-10 opacity-15" />
+        <PhotoRequest name={alt} />
       </div>
     );
   }

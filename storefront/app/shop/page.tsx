@@ -4,10 +4,13 @@ import { Suspense } from "react";
 
 import { CatalogueFilters } from "@/components/shop/catalogue-filters";
 import { SortSelect } from "@/components/shop/sort-select";
-import { ShopSearchBar } from "@/components/shop/shop-search-bar";
-import { ProductGrid, ProductGridSkeleton } from "@/components/shop/product-grid";
+import { CategoryNav } from "@/components/layout/category-nav";
+import {
+  ProductGrid,
+  ProductGridSkeleton,
+} from "@/components/shop/product-grid";
 import { Button } from "@/components/ui/button";
-import { getFacets, getProducts } from "@/lib/api";
+import { getCategories, getFacets, getProducts } from "@/lib/api";
 import { parseCatalogueQuery, toQueryString } from "@/lib/catalogue-query";
 import type { CatalogueQuery } from "@/lib/types";
 
@@ -29,21 +32,35 @@ export default async function ShopPage(props: {
 }) {
   const searchParams = await props.searchParams;
   const query = parseCatalogueQuery(searchParams);
+  const categories = await getCategories();
+  const category = categories.find((c) => c.slug === query.category);
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6">
-      <header className="mb-6">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          {query.search ? `Results for “${query.search}”` : "All products"}
+    <div className="garden-wrap py-10">
+      <header className="mb-5">
+        <p className="garden-label mb-3">Gadgets Garden · Catalogue</p>
+        <h1 className="garden-title">
+          {query.search ? (
+            `Results for “${query.search}”`
+          ) : category ? (
+            <em>{category.name}</em>
+          ) : (
+            <>
+              All <em>products.</em>
+            </>
+          )}
         </h1>
         <p className="text-muted-foreground mt-2 text-sm">
-          Every machine is checked before it is listed, and carries a warranty.
+          Compare condition, specifications and price. Open a listing to choose
+          your exact unit.
         </p>
       </header>
 
-      <ShopSearchBar />
+      <div className="mb-7 border-y">
+        <CategoryNav categories={categories} />
+      </div>
 
-      <div className="flex gap-10">
+      <div className="flex flex-col gap-4 lg:flex-row lg:gap-10">
         <Suspense fallback={<div className="hidden w-60 shrink-0 lg:block" />}>
           <Facets query={query} />
         </Suspense>
@@ -56,7 +73,10 @@ export default async function ShopPage(props: {
             <SortSelect query={query} />
           </div>
 
-          <Suspense key={toQueryString(query)} fallback={<ProductGridSkeleton />}>
+          <Suspense
+            key={toQueryString(query)}
+            fallback={<ProductGridSkeleton />}
+          >
             <Results query={query} />
           </Suspense>
         </div>
@@ -94,11 +114,13 @@ async function Results({ query }: { query: CatalogueQuery }) {
 
   return (
     <>
-      <ProductGrid products={data} priorityCount={4} />
+      <ProductGrid
+        products={data}
+        priorityCount={3}
+        className="lg:grid-cols-2 xl:grid-cols-3"
+      />
 
-      {meta.last_page > 1 && (
-        <Pagination query={query} meta={meta} />
-      )}
+      {meta.last_page > 1 && <Pagination query={query} meta={meta} />}
     </>
   );
 }

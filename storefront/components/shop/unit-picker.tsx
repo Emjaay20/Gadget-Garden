@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { motion } from "framer-motion";
 import { ArrowLeftRight, Check, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -29,13 +28,18 @@ import { cn } from "@/lib/utils";
  * So this is a radio group, not a variant dropdown: each row is a real object
  * with its own price and its own spec sheet, and the selection drives both the
  * headline price and the spec table below.
- *
- * Selection state IS local here, unlike the catalogue filters — it is a
- * transient choice within one page, not a view worth sharing a link to.
  */
-export function UnitPicker({ product }: { product: Product }) {
+export function UnitPicker({
+  product,
+  selected,
+  onSelect,
+}: {
+  product: Product;
+  selected?: ProductUnit;
+  onSelect: (sku: ProductUnit["sku"]) => void;
+}) {
   const units = product.units ?? [];
-  const [selectedId, setSelectedId] = useState(units[0]?.id ?? null);
+  const { addItem, removeItem, isInCompare } = useCompare();
 
   /*
    * A quantity-tracked product (charger, bag) has no units to choose between —
@@ -47,13 +51,11 @@ export function UnitPicker({ product }: { product: Product }) {
     return <StockedBuyBox product={product} />;
   }
 
-  if (units.length === 0) {
+  if (!selected) {
     return <SoldOut />;
   }
 
-  const selected = units.find((unit) => unit.id === selectedId) ?? units[0];
   const multiple = units.length > 1;
-  const { addItem, removeItem, isInCompare } = useCompare();
 
   const isCurrentInCompare = isInCompare(selected.sku);
 
@@ -94,7 +96,7 @@ export function UnitPicker({ product }: { product: Product }) {
                 key={unit.id}
                 unit={unit}
                 isSelected={unit.id === selected.id}
-                onSelect={() => setSelectedId(unit.id)}
+                onSelect={() => onSelect(unit.sku)}
               />
             ))}
           </div>
@@ -102,7 +104,11 @@ export function UnitPicker({ product }: { product: Product }) {
       )}
 
       <div className="space-y-3">
-        <AddToCart unitId={selected.id} price={selected.price} name={product.name} />
+        <AddToCart
+          unitId={selected.id}
+          price={selected.price}
+          name={product.name}
+        />
         <MakeAnOfferModal
           productId={product.id}
           productName={product.name}
@@ -132,13 +138,17 @@ export function UnitPicker({ product }: { product: Product }) {
                 unitId: selected.id,
                 unitSku: selected.sku,
               });
-              toast.success(`Added ${product.name} (${selected.sku}) to comparison!`);
+              toast.success(
+                `Added ${product.name} (${selected.sku}) to comparison!`,
+              );
             }
           }}
           className="w-full gap-2 text-sm"
         >
           <ArrowLeftRight className="size-4" />
-          {isCurrentInCompare ? "In Comparison (Click to Remove)" : "Add to Side-by-Side Compare"}
+          {isCurrentInCompare
+            ? "In Comparison (Click to Remove)"
+            : "Add to Side-by-Side Compare"}
         </Button>
       </div>
 
@@ -167,10 +177,10 @@ function UnitOption({
       whileTap={{ scale: 0.995 }}
       transition={TRANSITION.snap}
       className={cn(
-        "flex w-full items-start gap-3 rounded-xl border p-4 text-left transition-colors",
+        "flex w-full items-start gap-2 sm:gap-3 rounded-xl border p-3 sm:p-4 text-left transition-colors",
         "focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
         isSelected
-          ? "border-foreground/40 bg-accent/40"
+          ? "border-primary bg-accent"
           : "border-border hover:border-foreground/25",
       )}
     >
@@ -178,7 +188,9 @@ function UnitOption({
         aria-hidden
         className={cn(
           "mt-0.5 grid size-4 shrink-0 place-items-center rounded-full border",
-          isSelected ? "border-primary bg-primary text-primary-foreground" : "border-input",
+          isSelected
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-input",
         )}
       >
         {isSelected && <Check className="size-2.5" strokeWidth={3} />}
@@ -207,7 +219,7 @@ function UnitOption({
         )}
       </span>
 
-      <span className="gg-numeric shrink-0 font-semibold">
+      <span className="gg-numeric shrink-0 text-sm sm:text-base font-semibold">
         {naira(unit.price)}
       </span>
     </motion.button>
@@ -315,8 +327,8 @@ function SoldOut() {
     <div className="border-border rounded-xl border border-dashed p-8 text-center">
       <p className="font-semibold">Sold out</p>
       <p className="text-muted-foreground mx-auto mt-2 max-w-xs text-sm text-pretty">
-        This one has gone. Stock changes weekly — message us and we will tell you
-        when another comes in.
+        This one has gone. Stock changes weekly — message us and we will tell
+        you when another comes in.
       </p>
     </div>
   );

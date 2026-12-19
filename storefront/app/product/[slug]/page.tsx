@@ -1,18 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ChevronRight, Headphones, ShieldCheck, Truck } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 
 import { ConditionBadge } from "@/components/brand/condition-badge";
 import { Reveal } from "@/components/motion/reveal";
-import { ProductGallery } from "@/components/shop/product-gallery";
-import { UnitPicker } from "@/components/shop/unit-picker";
+import { ProductOverview } from "@/components/shop/product-overview";
 import { ItemSpecifics } from "@/components/shop/item-specifics";
-import { SaveToWishlist } from "@/components/shop/save-to-wishlist";
 import { getProduct } from "@/lib/api";
-import { BUSINESS } from "@/lib/business";
 import { naira } from "@/lib/format";
-
 
 /**
  * `params` is a PROMISE in Next 16 — synchronous access was removed. The
@@ -72,76 +68,38 @@ export default async function ProductPage({ params }: Props) {
   const youtubeVideoId = getYouTubeVideoId(product.youtube_url);
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
+    <div className="garden-wrap py-8">
       <Breadcrumbs product={product} />
 
-      <div className="mt-8 grid gap-10 lg:grid-cols-2 lg:gap-16">
-        <ProductGallery productName={product.name} images={product.images} />
+      <ProductOverview key={product.slug} product={product}>
+        {product.brand && <p className="garden-label">{product.brand}</p>}
 
-        <div>
-          {product.brand && (
-            <p className="text-muted-foreground text-xs font-semibold tracking-[0.18em] uppercase">
-              {product.brand}
-            </p>
+        <h1 className="mt-2 text-4xl font-semibold tracking-[-.05em] text-balance sm:text-5xl">
+          {product.name}
+        </h1>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {product.kind === "stocked" && product.condition && (
+            <ConditionBadge condition={product.condition} />
           )}
-
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
-            {product.name}
-          </h1>
-
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            {product.condition && (
-              <ConditionBadge condition={product.condition} />
-            )}
-            {product.properties && product.properties.length > 0 && (
-              product.properties.map((prop) => (
-                <span
-                  key={prop}
-                  className="inline-flex items-center rounded-full bg-secondary/80 px-2.5 py-0.5 text-xs font-medium text-secondary-foreground border border-border"
-                >
-                  {prop}
-                </span>
-              ))
-            )}
-          </div>
-
-          {product.short_description && (
-            <p className="text-muted-foreground mt-4 text-pretty">
-              {product.short_description}
-            </p>
-          )}
-
-          <div className="mt-8">
-            <UnitPicker product={product} />
-            <SaveToWishlist productId={product.id} />
-          </div>
-
-          <ul className="border-border mt-8 space-y-3 border-t pt-6">
-            {[
-              { icon: ShieldCheck, text: "Warranty on every item" },
-              { icon: Truck, text: "Nationwide delivery, dispatched once payment clears" },
-              { icon: Headphones, text: "24/7 support — we are always reachable" },
-            ].map(({ icon: Icon, text }) => (
-              <li key={text} className="flex items-center gap-3 text-sm">
-                <Icon className="text-gg-blue size-4 shrink-0" />
-                {text}
-              </li>
+          {product.properties &&
+            product.properties.length > 0 &&
+            product.properties.map((prop) => (
+              <span
+                key={prop}
+                className="inline-flex items-center rounded-full bg-secondary/80 px-2.5 py-0.5 text-xs font-medium text-secondary-foreground border border-border"
+              >
+                {prop}
+              </span>
             ))}
-          </ul>
-
-          <p className="text-muted-foreground mt-6 text-xs text-pretty">
-            We do not offer pay on delivery, swaps or trade-ins. Prefer to see it
-            first? Visit us at {BUSINESS.address}, or{" "}
-            <a
-              href={BUSINESS.whatsappUrl}
-              className="text-foreground underline underline-offset-4"
-            >
-              ask for photos of this exact unit
-            </a>
-            .
-          </p>
         </div>
-      </div>
+
+        {product.short_description && (
+          <p className="text-muted-foreground mt-4 text-pretty">
+            {product.short_description}
+          </p>
+        )}
+      </ProductOverview>
 
       <Reveal className="mt-14">
         <ItemSpecifics product={product} />
@@ -199,14 +157,21 @@ export default async function ProductPage({ params }: Props) {
   );
 }
 
-function Breadcrumbs({ product }: { product: Awaited<ReturnType<typeof getProduct>> }) {
+function Breadcrumbs({
+  product,
+}: {
+  product: Awaited<ReturnType<typeof getProduct>>;
+}) {
   if (!product) return null;
 
   return (
     <nav aria-label="Breadcrumb">
       <ol className="text-muted-foreground flex items-center gap-1.5 text-sm">
         <li>
-          <Link href="/shop" className="hover:text-foreground transition-colors">
+          <Link
+            href="/shop"
+            className="hover:text-foreground transition-colors"
+          >
             Shop
           </Link>
         </li>

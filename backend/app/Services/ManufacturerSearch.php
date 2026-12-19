@@ -28,6 +28,7 @@ final class ManufacturerSearch
         'xps139300' => 'https://www.dell.com/en-us/shop/dell-laptops-and-notebooks/spd/xps-13-9300-laptop',
         'xps9300' => 'https://www.dell.com/en-us/shop/dell-laptops-and-notebooks/spd/xps-13-9300-laptop',
         'hpelitebook840g8' => 'https://support.hp.com/us-en/product/product-specs/hp/38216725',
+        'hppavilion15' => 'https://www.hp.com/us-en/shop/mdp/laptops/pavilion-15',
         'thinkpadx1carbongen9' => 'https://www.lenovo.com/us/en/p/laptops/thinkpad/thinkpadx1/x1-carbon-gen9/22tp2x1x1c9',
     ];
 

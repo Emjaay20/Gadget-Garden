@@ -11,6 +11,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { CartProvider } from "@/lib/cart-store";
 
 import "./globals.css";
+import "./garden.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",

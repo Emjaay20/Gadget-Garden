@@ -1,55 +1,104 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { Reveal, Stagger, StaggerItem } from "@/components/motion/reveal";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getFacets } from "@/lib/api";
+import { getFacets, getProducts } from "@/lib/api";
 import { toQueryString } from "@/lib/catalogue-query";
+import { BRAND_REFERENCE_PHOTOS, photosFor } from "@/lib/garden";
+import type { Product } from "@/lib/types";
 
-/**
- * "Shop by brand" — the reference's greyscale logo row (DESIGN.md §3, section 8).
- *
- * Set as wordmarks rather than as the manufacturers' actual logos. Two reasons,
- * and the second is the real one: we do not hold licensed vector art for Dell,
- * HP, Lenovo or Alienware, and a row of hotlinked or traced logos on a store
- * that sells foreign-used stock invites exactly the "is this an authorised
- * reseller?" question the hero badge exists to answer. A wordmark set in the
- * site's own type claims nothing it should not.
- *
- * The brands come from `/shop/products/filters`, so this row can never offer a
- * brand the catalogue cannot fill — every tile lands on results.
- */
-export async function BrandRow() {
-  const facets = await getFacets();
+const BRAND_TAGLINES: Record<string, string> = {
+  alienware: "Gaming machines",
+  apple: "MacBook & Pro",
+  dell: "XPS & Latitude",
+  hp: "EliteBook & Pavilion",
+  lenovo: "ThinkPad series",
+  anker: "GaN chargers",
+  baseus: "Hubs & adapters",
+  logitech: "Mice & peripherals",
+  targus: "Laptop carry",
+  microsoft: "Surface lineup",
+};
+
+function resolveBrandPreview(brand: string, products: Product[]): string | null {
+  const key = brand.trim().toLowerCase();
+  const match = products.find(
+    (p) => p.brand?.trim().toLowerCase() === key && photosFor(p).length > 0,
+  );
+  if (match) {
+    return photosFor(match)[0]?.url ?? null;
+  }
+  return BRAND_REFERENCE_PHOTOS[key] ?? null;
+}
+
+export async function BrandRow({ products }: { products?: Product[] }) {
+  const [facets, catalogue] = await Promise.all([
+    getFacets(),
+    products ? Promise.resolve(products) : getProducts({ per_page: 24 }).then((r) => r.data),
+  ]);
 
   // One brand is not a choice, and no brands is not a section.
   if (facets.brands.length < 2) return null;
 
   return (
-    <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
+    <section className="garden-wrap garden-block">
       <Reveal>
         <div className="mb-8">
-          <p className="text-muted-foreground text-xs font-semibold tracking-[0.18em] uppercase">
-            Shop by brand
-          </p>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">
-            Brands we carry
+          <p className="garden-label mb-2">Shop by brand</p>
+          <h2 className="garden-title">
+            Brands we <em>carry.</em>
           </h2>
         </div>
       </Reveal>
 
-      <Stagger className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {facets.brands.slice(0, 12).map((brand) => (
-          <StaggerItem key={brand}>
-            <Link
-              href={`/shop${toQueryString({ brand: [brand] })}`}
-              className="border-border hover:border-foreground/25 hover:bg-muted/50 focus-visible:ring-ring group grid h-20 place-items-center rounded-xl border px-3 transition-colors focus-visible:ring-2 focus-visible:outline-none"
-            >
-              <span className="text-muted-foreground group-hover:text-foreground text-center text-sm font-semibold tracking-[0.14em] uppercase transition-colors">
-                {brand}
-              </span>
-            </Link>
-          </StaggerItem>
-        ))}
+      <Stagger className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4">
+        {facets.brands.slice(0, 12).map((brand) => {
+          const preview = resolveBrandPreview(brand, catalogue);
+          const tagline =
+            BRAND_TAGLINES[brand.trim().toLowerCase()] ?? "In-stock models";
+          const isStudioCutout = preview?.startsWith("/garden/");
+
+          return (
+            <StaggerItem key={brand}>
+              <Link
+                href={`/shop${toQueryString({ brand: [brand] })}`}
+                className="garden-brand-tile group focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <div className="garden-brand-meta">
+                  <span className="garden-brand-mark" aria-hidden="true">
+                    {brand.slice(0, 2).toUpperCase()}
+                  </span>
+                  <div className="min-w-0">
+                    <span className="garden-brand-name">{brand}</span>
+                    <span className="garden-brand-sub">{tagline}</span>
+                  </div>
+                </div>
+
+                {preview && (
+                  <div
+                    className={`garden-brand-preview ${
+                      isStudioCutout ? "is-studio" : "is-photo"
+                    }`}
+                    aria-hidden="true"
+                  >
+                    <Image
+                      src={preview}
+                      alt={`${brand} product preview`}
+                      fill
+                      sizes="(min-width: 1024px) 120px, 96px"
+                      className={
+                        isStudioCutout
+                          ? "object-contain p-1"
+                          : "rounded-md object-cover"
+                      }
+                    />
+                  </div>
+                )}
+              </Link>
+            </StaggerItem>
+          );
+        })}
       </Stagger>
     </section>
   );
@@ -57,14 +106,14 @@ export async function BrandRow() {
 
 export function BrandRowSkeleton() {
   return (
-    <section className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
+    <section className="garden-wrap garden-block">
       <div className="mb-8 space-y-2">
         <Skeleton className="h-3 w-24" />
         <Skeleton className="h-8 w-56" />
       </div>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {Array.from({ length: 6 }).map((_, index) => (
-          <Skeleton key={index} className="h-20 rounded-xl" />
+      <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-4">
+        {Array.from({ length: 8 }).map((_, index) => (
+          <Skeleton key={index} className="h-28 rounded-xl" />
         ))}
       </div>
     </section>

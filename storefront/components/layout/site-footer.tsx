@@ -3,7 +3,6 @@ import Link from "next/link";
 // licensing reasons. `AtSign` reads as a handle, which is what the link is.
 import { AtSign, MapPin, MessageCircle, Phone } from "lucide-react";
 
-import { Logo } from "@/components/brand/logo";
 import { BUSINESS } from "@/lib/business";
 
 /**
@@ -12,19 +11,16 @@ import { BUSINESS } from "@/lib/business";
  */
 export function SiteFooter() {
   return (
-    <footer className="dark bg-background relative mt-24 overflow-hidden">
-      <div
-        aria-hidden
-        className="gg-aurora pointer-events-none absolute inset-x-0 -top-32 h-64 opacity-40"
-      />
-
+    <footer className="garden-footer dark bg-background relative mt-12 overflow-hidden">
       <div className="relative mx-auto w-full max-w-7xl px-4 py-16 sm:px-6">
         <div className="grid gap-12 md:grid-cols-[1.5fr_1fr_1fr]">
           <div>
-            <Logo showTagline />
+            <Link href="/" className="text-2xl font-semibold tracking-tight">
+              Gadgets Garden
+            </Link>
             <p className="text-muted-foreground mt-5 max-w-sm text-sm">
-              Premium new and foreign-used laptops for work, school, business and
-              everything in between. Warranty on every item.
+              Premium new and foreign-used laptops for work, school, business
+              and everything in between. Warranty on every item.
             </p>
 
             <div className="mt-6 space-y-2.5 text-sm">
@@ -60,14 +56,16 @@ export function SiteFooter() {
             <FooterLink href="/shop">All products</FooterLink>
             <FooterLink href="/shop?category=laptops">Laptops</FooterLink>
             <FooterLink href="/shop?category=gaming">Gaming laptops</FooterLink>
-            <FooterLink href="/shop?category=accessories">Accessories</FooterLink>
+            <FooterLink href="/shop?category=accessories">
+              Accessories
+            </FooterLink>
           </FooterColumn>
 
           <FooterColumn title="Buying here">
-            <FooterLink href="/how-it-works">How it works</FooterLink>
-            <FooterLink href="/warranty">Warranty</FooterLink>
-            <FooterLink href="/delivery">Delivery</FooterLink>
-            <FooterLink href="/terms">Terms &amp; conditions</FooterLink>
+            <FooterLink href="/#how-it-works">How it works</FooterLink>
+            <FooterLink href="/#warranty">Warranty</FooterLink>
+            <FooterLink href="/#delivery">Delivery</FooterLink>
+            <FooterLink href="/#terms">Payment &amp; trade-ins</FooterLink>
           </FooterColumn>
         </div>
 
@@ -78,12 +76,23 @@ export function SiteFooter() {
         */}
         <div className="border-border mt-14 border-t pt-8">
           <p className="text-muted-foreground text-xs">
-            We do not offer swaps, trade-ins, easy buys, or payment on delivery.
-            Every order is paid in full before dispatch — that is how we keep
-            prices where they are.
+            We do not offer swaps, trade-ins or payment on delivery. Every order
+            is paid in full before dispatch — that is how we keep prices where
+            they are.
           </p>
           <p className="text-muted-foreground mt-4 text-xs">
             © {new Date().getFullYear()} {BUSINESS.name}. All rights reserved.
+          </p>
+          <p className="text-muted-foreground mt-1.5 text-xs">
+            Powered by{" "}
+            <a
+              href="https://yusufsaka.dev"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-foreground/90 hover:text-foreground underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-white"
+            >
+              Yusuf
+            </a>
           </p>
         </div>
       </div>

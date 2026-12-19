@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowLeftRight, ShieldCheck } from "lucide-react";
+import { ArrowLeftRight, ShieldCheck, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConditionBadge } from "@/components/brand/condition-badge";
@@ -12,6 +12,7 @@ import { PriceFrom, PriceTag } from "@/components/brand/price-tag";
 import { Button } from "@/components/ui/button";
 import { useCompare } from "@/lib/compare-store";
 import { naira, specSummary, warrantyLabel } from "@/lib/format";
+import { askAbout, photosFor } from "@/lib/garden";
 import type { Product } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -42,6 +43,8 @@ export function ProductCard({
   const href = `/product/${product.slug}`;
   // The specs of the unit this price belongs to, not the model line's shared ones.
   const specs = specSummary(product.summary_specs);
+  const battery = product.summary_specs?.battery_health;
+  const photo = photosFor(product)[0];
   const soldOut = !product.in_stock || product.from_price === null;
   const { addItem, removeItem, isInCompare } = useCompare();
   const inCompare = isInCompare(product.id);
@@ -62,20 +65,25 @@ export function ProductCard({
       )}
     >
       <Link href={href} className="flex flex-1 flex-col">
-        <div className="bg-muted relative aspect-[4/3] overflow-hidden">
+        <div className="relative aspect-[4/3] overflow-hidden bg-[#f1efe7]">
           <motion.div
             className="absolute inset-0"
             whileHover={soldOut ? undefined : { scale: 1.04 }}
             transition={TRANSITION.default}
           >
             <ProductImage
-              image={product.images[0]}
+              image={photo}
               alt={product.name}
-              className="absolute inset-0 p-6"
+              className="absolute inset-0 p-6 mix-blend-multiply"
               priority={priority}
             />
           </motion.div>
 
+          {photo?.type === "official_stock" && (
+            <span className="absolute bottom-2 left-3 text-[10px] text-muted-foreground">
+              Model reference
+            </span>
+          )}
           {product.condition && (
             <div className="absolute top-3 left-3">
               <ConditionBadge condition={product.condition} size="sm" />
@@ -107,7 +115,7 @@ export function ProductCard({
             </p>
           )}
 
-          <h3 className="leading-snug font-semibold text-balance">
+          <h3 className="text-lg leading-snug font-semibold tracking-tight text-balance">
             {product.name}
           </h3>
 
@@ -115,9 +123,23 @@ export function ProductCard({
             <p className="text-muted-foreground gg-numeric text-xs">{specs}</p>
           )}
 
+          {typeof battery === "number" && (
+            <div className="my-1 text-xs text-muted-foreground">
+              Battery health{" "}
+              <strong className="text-primary">{battery}%</strong>
+              <div className="mt-2 h-1 overflow-hidden rounded bg-muted">
+                <div
+                  className="h-full bg-primary"
+                  style={{ width: battery + "%" }}
+                />
+              </div>
+            </div>
+          )}
           <div className="mt-auto pt-2">
             {soldOut ? (
-              <p className="text-muted-foreground text-sm">Currently unavailable</p>
+              <p className="text-muted-foreground text-sm">
+                Currently unavailable
+              </p>
             ) : product.price_is_from ? (
               <PriceFrom from={product.from_price!} size="lg" />
             ) : (
@@ -128,6 +150,11 @@ export function ProductCard({
               />
             )}
 
+            {!soldOut && (
+              <p className="mt-2 text-xs text-primary">
+                {product.available_count} in stock · Pickup in Ikeja
+              </p>
+            )}
             {product.warranty_months > 0 && (
               <p className="text-muted-foreground mt-1.5 flex items-center gap-1.5 text-xs">
                 <ShieldCheck className="size-3.5" />
@@ -139,14 +166,25 @@ export function ProductCard({
       </Link>
 
       <div className="flex gap-2 p-4 pt-0">
-        <Button asChild size="sm" className="flex-1" disabled={soldOut}>
+        <Button asChild size="sm" className="flex-1 h-10">
           <Link href={href}>
             {product.kind === "unit" && product.available_count > 1
-              ? "Choose one"
+              ? "Choose unit"
               : "View details"}
           </Link>
         </Button>
 
+        {!soldOut && (
+          <a
+            href={askAbout(product)}
+            target="_blank"
+            rel="noopener"
+            className="grid size-10 shrink-0 place-items-center rounded-md border text-primary hover:bg-accent"
+            aria-label={"Ask about " + product.name + " on WhatsApp"}
+          >
+            <MessageCircle size={16} />
+          </a>
+        )}
         {!soldOut && (
           <Button
             type="button"
@@ -175,8 +213,9 @@ export function ProductCard({
             title={inCompare ? "In comparison" : "Add to comparison"}
             aria-label={`Compare ${product.name}`}
             className={cn(
-              "shrink-0",
-              inCompare && "bg-emerald-600/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30"
+              "shrink-0 size-10",
+              inCompare &&
+                "bg-emerald-600/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30",
             )}
           >
             <ArrowLeftRight className="size-3.5" />
