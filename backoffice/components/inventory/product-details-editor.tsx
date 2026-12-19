@@ -54,6 +54,15 @@ export function ProductDetailsEditor({ product }: Props) {
 
   const [name, setName] = useState(product.name ?? "");
   const [brand, setBrand] = useState(product.brand ?? "");
+  const [price, setPrice] = useState(
+    product.from_price !== null ? String(product.from_price) : "",
+  );
+  const [compareAtPrice, setCompareAtPrice] = useState(
+    product.compare_at_price !== null ? String(product.compare_at_price) : "",
+  );
+  const [lowStockThreshold, setLowStockThreshold] = useState(
+    String(product.low_stock_threshold ?? (product.kind === "unit" ? 2 : 5)),
+  );
   const [shortDescription, setShortDescription] = useState(
     product.short_description ?? "",
   );
@@ -111,13 +120,14 @@ export function ProductDetailsEditor({ product }: Props) {
         .map((h) => h.trim())
         .filter(Boolean);
 
-      const payload = {
+      const payload: Record<string, unknown> = {
         name: name.trim(),
         brand: brand.trim(),
         short_description: shortDescription.trim() || null,
         description: description.trim() || null,
         highlights: filteredHighlights,
         warranty_months: parseInt(warrantyMonths, 10) || 0,
+        low_stock_threshold: parseInt(lowStockThreshold, 10) || 0,
         properties: properties.length > 0 ? properties : null,
         youtube_url: youtubeUrl.trim() || null,
         processor: processor.trim() || null,
@@ -129,6 +139,15 @@ export function ProductDetailsEditor({ product }: Props) {
         graphics: graphics.trim() || null,
         color: color.trim() || null,
       };
+
+      if (product.kind === "stocked") {
+        if (price.trim()) {
+          payload.price = parseInt(price, 10);
+        }
+        payload.compare_at_price = compareAtPrice.trim()
+          ? parseInt(compareAtPrice, 10)
+          : null;
+      }
 
       const res = await fetch(`/admin/api/inventory/${encodeURIComponent(product.slug)}`, {
         method: "PATCH",
@@ -213,6 +232,82 @@ export function ProductDetailsEditor({ product }: Props) {
               onChange={(e) => setBrand(e.target.value)}
               placeholder="e.g. Targus"
             />
+          </div>
+        </div>
+
+        {/* Pricing & Inventory Controls */}
+        <div className="rounded-lg border bg-muted/25 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-foreground">
+            Pricing &amp; Inventory Rules
+          </p>
+          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {product.kind === "stocked" ? (
+              <>
+                <div className="space-y-1">
+                  <Label htmlFor="edit-price" className="text-xs font-semibold">
+                    Selling Price (₦)
+                  </Label>
+                  <Input
+                    id="edit-price"
+                    type="number"
+                    min="1"
+                    value={price}
+                    onChange={(e) => setPrice(e.target.value)}
+                    placeholder="e.g. 18500"
+                    className="gg-numeric bg-background"
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="edit-compare-price" className="text-xs font-semibold">
+                    Compare-at / Old Price (₦)
+                  </Label>
+                  <Input
+                    id="edit-compare-price"
+                    type="number"
+                    min="1"
+                    value={compareAtPrice}
+                    onChange={(e) => setCompareAtPrice(e.target.value)}
+                    placeholder="Optional strikethrough"
+                    className="gg-numeric bg-background"
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="sm:col-span-2 flex items-center rounded-md border border-dashed bg-background/60 px-3 py-2 text-xs text-muted-foreground">
+                Each serialised machine has its own price — click the pencil icon on any unit in the Machines table above to update its price.
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <Label htmlFor="edit-warranty" className="text-xs font-semibold">
+                Warranty (Months)
+              </Label>
+              <Input
+                id="edit-warranty"
+                type="number"
+                min="0"
+                max="60"
+                value={warrantyMonths}
+                onChange={(e) => setWarrantyMonths(e.target.value)}
+                className="gg-numeric bg-background"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="edit-threshold" className="text-xs font-semibold">
+                Low-Stock Alert At
+              </Label>
+              <Input
+                id="edit-threshold"
+                type="number"
+                min="0"
+                max="1000"
+                value={lowStockThreshold}
+                onChange={(e) => setLowStockThreshold(e.target.value)}
+                className="gg-numeric bg-background"
+              />
+            </div>
           </div>
         </div>
 
