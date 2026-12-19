@@ -22,6 +22,13 @@ import { toast } from "sonner";
 import { DeleteProductDialog } from "@/components/inventory/delete-product-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { naira, specSummary } from "@/lib/format";
 import type { Product } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -254,69 +261,113 @@ export function InventoryTableClient({ products, meta, filters }: Props) {
   return (
     <div className="mt-5 space-y-4">
       {/* WooCommerce-style Filter & Sort Bar */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
-        <span className="text-muted-foreground mr-1 inline-flex items-center gap-1.5 text-xs font-medium">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3 shadow-2xs">
+        <span className="text-muted-foreground mr-1 inline-flex h-8 items-center gap-1.5 text-xs font-medium">
           <SlidersHorizontal className="size-3.5" />
           Filters
         </span>
 
-        <select
-          aria-label="Filter by category"
-          value={filters.category}
-          onChange={(e) => updateQuery({ category: e.target.value })}
-          className="h-8 rounded-md border bg-background px-2.5 text-xs"
+        <Select
+          value={filters.category || "__all__"}
+          onValueChange={(val) =>
+            updateQuery({ category: val === "__all__" ? "" : val })
+          }
         >
-          <option value="">All categories</option>
-          {(meta.facets?.categories ?? []).map((c) => (
-            <option key={c.slug} value={c.slug}>
-              {c.name}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            aria-label="Filter by category"
+            className={cn(
+              "h-8 bg-background text-xs font-medium hover:bg-accent/60",
+              filters.category && "border-primary/40 bg-accent/50 text-primary",
+            )}
+          >
+            <SelectValue placeholder="All categories" />
+          </SelectTrigger>
+          <SelectContent position="popper" align="start">
+            <SelectItem value="__all__">All categories</SelectItem>
+            {(meta.facets?.categories ?? []).map((c) => (
+              <SelectItem key={c.slug} value={c.slug}>
+                {c.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
-        <select
-          aria-label="Filter by brand"
-          value={filters.brand}
-          onChange={(e) => updateQuery({ brand: e.target.value })}
-          className="h-8 rounded-md border bg-background px-2.5 text-xs"
+        <Select
+          value={filters.brand || "__all__"}
+          onValueChange={(val) =>
+            updateQuery({ brand: val === "__all__" ? "" : val })
+          }
         >
-          <option value="">All brands</option>
-          {(meta.facets?.brands ?? []).map((b) => (
-            <option key={b} value={b}>
-              {b}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger
+            aria-label="Filter by brand"
+            className={cn(
+              "h-8 bg-background text-xs font-medium hover:bg-accent/60",
+              filters.brand && "border-primary/40 bg-accent/50 text-primary",
+            )}
+          >
+            <SelectValue placeholder="All brands" />
+          </SelectTrigger>
+          <SelectContent position="popper" align="start">
+            <SelectItem value="__all__">All brands</SelectItem>
+            {(meta.facets?.brands ?? []).map((b) => (
+              <SelectItem key={b} value={b}>
+                {b}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
-        <select
-          aria-label="Filter by product type"
-          value={filters.kind}
-          onChange={(e) => updateQuery({ kind: e.target.value })}
-          className="h-8 rounded-md border bg-background px-2.5 text-xs"
+        <Select
+          value={filters.kind || "__all__"}
+          onValueChange={(val) =>
+            updateQuery({ kind: val === "__all__" ? "" : val })
+          }
         >
-          <option value="">All types</option>
-          <option value="unit">Serialised (Laptops)</option>
-          <option value="stocked">Quantity (Accessories)</option>
-        </select>
+          <SelectTrigger
+            aria-label="Filter by product type"
+            className={cn(
+              "h-8 bg-background text-xs font-medium hover:bg-accent/60",
+              filters.kind && "border-primary/40 bg-accent/50 text-primary",
+            )}
+          >
+            <SelectValue placeholder="All types" />
+          </SelectTrigger>
+          <SelectContent position="popper" align="start">
+            <SelectItem value="__all__">All types</SelectItem>
+            <SelectItem value="unit">Serialised (Laptops)</SelectItem>
+            <SelectItem value="stocked">Quantity (Accessories)</SelectItem>
+          </SelectContent>
+        </Select>
 
-        <select
-          aria-label="Filter by stock and visibility status"
-          value={filters.status}
-          onChange={(e) => updateQuery({ status: e.target.value })}
-          className="h-8 rounded-md border bg-background px-2.5 text-xs"
+        <Select
+          value={filters.status || "__all__"}
+          onValueChange={(val) =>
+            updateQuery({ status: val === "__all__" ? "" : val })
+          }
         >
-          <option value="">All statuses</option>
-          <option value="active">Published</option>
-          <option value="draft">Draft / Hidden</option>
-          <option value="low_stock">Running low</option>
-          <option value="out_of_stock">Out of stock</option>
-        </select>
+          <SelectTrigger
+            aria-label="Filter by stock and visibility status"
+            className={cn(
+              "h-8 bg-background text-xs font-medium hover:bg-accent/60",
+              filters.status && "border-primary/40 bg-accent/50 text-primary",
+            )}
+          >
+            <SelectValue placeholder="All statuses" />
+          </SelectTrigger>
+          <SelectContent position="popper" align="start">
+            <SelectItem value="__all__">All statuses</SelectItem>
+            <SelectItem value="active">Published</SelectItem>
+            <SelectItem value="draft">Draft / Hidden</SelectItem>
+            <SelectItem value="low_stock">Running low</SelectItem>
+            <SelectItem value="out_of_stock">Out of stock</SelectItem>
+          </SelectContent>
+        </Select>
 
         <Button
           type="button"
           size="sm"
           variant={filters.featured ? "default" : "outline"}
-          className="h-8 gap-1.5 text-xs"
+          className="h-8 gap-1.5 rounded-lg text-xs font-medium"
           onClick={() => updateQuery({ featured: filters.featured ? null : "1" })}
         >
           <Star className={cn("size-3.5", filters.featured && "fill-current")} />
@@ -324,18 +375,24 @@ export function InventoryTableClient({ products, meta, filters }: Props) {
         </Button>
 
         <div className="ml-auto flex items-center gap-2">
-          <select
-            aria-label="Sort products"
+          <Select
             value={filters.sort}
-            onChange={(e) => updateQuery({ sort: e.target.value })}
-            className="h-8 rounded-md border bg-background px-2.5 text-xs"
+            onValueChange={(val) => updateQuery({ sort: val })}
           >
-            <option value="name_asc">Sort: Name (A–Z)</option>
-            <option value="name_desc">Sort: Name (Z–A)</option>
-            <option value="newest">Sort: Newest first</option>
-            <option value="price_asc">Sort: Price (Low–High)</option>
-            <option value="price_desc">Sort: Price (High–Low)</option>
-          </select>
+            <SelectTrigger
+              aria-label="Sort products"
+              className="h-8 bg-background text-xs font-medium hover:bg-accent/60"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" align="end">
+              <SelectItem value="name_asc">Sort: Name (A–Z)</SelectItem>
+              <SelectItem value="name_desc">Sort: Name (Z–A)</SelectItem>
+              <SelectItem value="newest">Sort: Newest first</SelectItem>
+              <SelectItem value="price_asc">Sort: Price (Low–High)</SelectItem>
+              <SelectItem value="price_desc">Sort: Price (High–Low)</SelectItem>
+            </SelectContent>
+          </Select>
 
           {hasActiveFilters && (
             <Button
@@ -358,19 +415,21 @@ export function InventoryTableClient({ products, meta, filters }: Props) {
           <span className="font-medium text-primary">
             {selected.length} selected
           </span>
-          <select
-            aria-label="Bulk action"
-            value={bulkAction}
-            onChange={(e) => setBulkAction(e.target.value)}
-            className="h-8 rounded-md border bg-background px-2.5 text-xs"
-          >
-            <option value="">Choose bulk action…</option>
-            <option value="publish">Publish (Visible on store)</option>
-            <option value="unpublish">Move to Draft (Hide)</option>
-            <option value="feature">Mark as Featured</option>
-            <option value="unfeature">Remove from Featured</option>
-            <option value="delete">Delete selected</option>
-          </select>
+          <Select value={bulkAction} onValueChange={setBulkAction}>
+            <SelectTrigger
+              aria-label="Bulk action"
+              className="h-8 min-w-44 bg-background text-xs font-medium"
+            >
+              <SelectValue placeholder="Choose bulk action…" />
+            </SelectTrigger>
+            <SelectContent position="popper" align="start">
+              <SelectItem value="publish">Publish (Visible on store)</SelectItem>
+              <SelectItem value="unpublish">Move to Draft (Hide)</SelectItem>
+              <SelectItem value="feature">Mark as Featured</SelectItem>
+              <SelectItem value="unfeature">Remove from Featured</SelectItem>
+              <SelectItem value="delete">Delete selected</SelectItem>
+            </SelectContent>
+          </Select>
           <Button
             type="button"
             size="sm"
@@ -732,16 +791,23 @@ export function InventoryTableClient({ products, meta, filters }: Props) {
             <strong className="text-foreground">{meta.total}</strong> products
           </span>
 
-          <select
-            aria-label="Rows per page"
+          <Select
             value={String(filters.perPage)}
-            onChange={(e) => updateQuery({ per_page: e.target.value })}
-            className="h-7 rounded-md border bg-card px-2 text-xs text-foreground"
+            onValueChange={(val) => updateQuery({ per_page: val })}
           >
-            <option value="15">15 / page</option>
-            <option value="25">25 / page</option>
-            <option value="50">50 / page</option>
-          </select>
+            <SelectTrigger
+              aria-label="Rows per page"
+              size="sm"
+              className="h-7 bg-card text-xs font-medium text-foreground"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent position="popper" align="start">
+              <SelectItem value="15">15 / page</SelectItem>
+              <SelectItem value="25">25 / page</SelectItem>
+              <SelectItem value="50">50 / page</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         <div className="flex items-center gap-1.5">
