@@ -2,7 +2,17 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Boxes, ChartLine, Handshake, History, LogOut, Package, ScrollText, Users } from "lucide-react";
+import {
+  Boxes,
+  ChartLine,
+  ExternalLink,
+  Handshake,
+  History,
+  LogOut,
+  Package,
+  ScrollText,
+  Users,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { ProfileDialog } from "@/components/profile/profile-dialog";
@@ -45,13 +55,21 @@ export function DashboardNav({ user }: { user: StaffUser }) {
   }
 
   return (
-    <header className="bg-background sticky top-0 z-40 border-b">
-      <div className="mx-auto flex h-14 w-full max-w-7xl items-center gap-6 px-4 sm:px-6">
-        <Link href="/orders" className="font-semibold tracking-tight">
-          Gadgets Garden
+    <header className="bg-background/95 sticky top-0 z-40 border-b backdrop-blur-md">
+      <div className="mx-auto flex h-16 w-full max-w-7xl items-center gap-5 px-4 sm:px-6">
+        <Link href="/orders" className="shrink-0 leading-none">
+          <span className="block text-[17px] font-bold tracking-[-0.04em] text-foreground">
+            Gadgets <span className="text-[#30604e]">Garden</span>
+          </span>
+          <span className="mt-1 block text-[9px] font-semibold tracking-[0.22em] text-[#89662e] uppercase">
+            Backoffice
+          </span>
         </Link>
 
-        <nav className="flex items-center gap-1">
+        <nav
+          aria-label="Backoffice navigation"
+          className="flex items-center gap-1 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {visible.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(`${href}/`);
 
@@ -61,10 +79,10 @@ export function DashboardNav({ user }: { user: StaffUser }) {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2 rounded-md px-3 py-1.5 text-sm transition-colors",
+                  "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
                   active
-                    ? "bg-accent text-accent-foreground font-medium"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "bg-primary text-primary-foreground shadow-2xs"
+                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                 )}
               >
                 <Icon className="size-4" />
@@ -74,7 +92,17 @@ export function DashboardNav({ user }: { user: StaffUser }) {
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <a
+            href="/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-muted-foreground hover:text-foreground hidden items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors lg:inline-flex"
+            title="Open customer storefront"
+          >
+            Storefront
+            <ExternalLink className="size-3" />
+          </a>
           <ProfileDialog user={user} />
           <Button variant="ghost" size="sm" onClick={signOut} aria-label="Sign out">
             <LogOut className="size-4" />

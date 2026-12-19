@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, ImageOff } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddProductDialog } from "@/components/inventory/add-product-dialog";
@@ -85,51 +85,108 @@ async function ProductTable({
 
   if (data.length === 0) {
     return (
-      <p className="text-muted-foreground py-16 text-center text-sm">
+      <div className="mt-6 rounded-xl border bg-card py-16 text-center text-sm text-muted-foreground">
         {lowStock ? "Nothing is running low." : "No products yet."}
-      </p>
+      </div>
     );
   }
 
+  const totalUnits = data.reduce((sum, p) => sum + (p.available_count ?? 0), 0);
+  const lowStockCount = data.filter((p) => p.is_low_stock).length;
+
   return (
-    <div className="mt-6 overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-muted-foreground border-b text-left">
-            <th className="py-2 pr-4 font-medium">Product</th>
-            <th className="py-2 pr-4 font-medium">Type</th>
-            <th className="py-2 pr-4 text-right font-medium">Available</th>
-            <th className="py-2 pr-4 text-right font-medium">Price</th>
-            <th className="py-2 pr-4 font-medium">State</th>
-            <th className="py-2 text-right font-medium">Action</th>
-          </tr>
-        </thead>
-        <tbody>
-          {data.map((product) => (
-            <tr key={product.id} className="hover:bg-accent/40 border-b">
-              <td className="py-3 pr-4">
-                <Link
-                  href={`/inventory/${product.slug}`}
-                  className="font-medium hover:underline"
-                >
-                  {product.name}
-                </Link>
-                <div className="text-muted-foreground text-xs">
-                  {product.brand}
-                  {specSummary(product.summary_specs) &&
-                    ` · ${specSummary(product.summary_specs)}`}
-                </div>
-              </td>
-              <td className="text-muted-foreground py-3 pr-4">
+    <>
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border bg-card px-4 py-3.5">
+          <p className="text-muted-foreground text-xs font-medium">Visible listings</p>
+          <p className="gg-numeric mt-1 text-2xl font-semibold tracking-tight text-foreground">
+            {data.length}
+          </p>
+        </div>
+        <div className="rounded-xl border bg-card px-4 py-3.5">
+          <p className="text-muted-foreground text-xs font-medium">Units &amp; stock available</p>
+          <p className="gg-numeric mt-1 text-2xl font-semibold tracking-tight text-primary">
+            {totalUnits}
+          </p>
+        </div>
+        <div className="col-span-2 rounded-xl border bg-card px-4 py-3.5 sm:col-span-1">
+          <p className="text-muted-foreground text-xs font-medium">Running low</p>
+          <p className="gg-numeric mt-1 text-2xl font-semibold tracking-tight text-[#89662e]">
+            {lowStockCount}
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-6 overflow-x-auto rounded-xl border bg-card shadow-2xs">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-muted-foreground border-b bg-muted/40 text-left">
+              <th className="px-4 py-2.5 font-medium">Product</th>
+              <th className="px-4 py-2.5 font-medium">Type</th>
+              <th className="px-4 py-2.5 text-right font-medium">Available</th>
+              <th className="px-4 py-2.5 text-right font-medium">Price</th>
+              <th className="px-4 py-2.5 font-medium">State</th>
+              <th className="px-4 py-2.5 text-right font-medium">Action</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {data.map((product) => {
+              const thumb = product.images?.[0]?.url ?? null;
+              const imageCount = product.images?.length ?? 0;
+
+              return (
+              <tr key={product.id} className="hover:bg-accent/40 transition-colors">
+                <td className="px-4 py-3">
+                  <div className="flex items-center gap-3">
+                    <Link
+                      href={`/inventory/${product.slug}`}
+                      className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/50"
+                      aria-label={`View ${product.name}`}
+                    >
+                      {thumb ? (
+                        <>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={thumb}
+                            alt={product.name}
+                            className="size-full object-cover"
+                            loading="lazy"
+                          />
+                          {imageCount > 1 && (
+                            <span className="absolute right-0.5 bottom-0.5 rounded bg-black/70 px-1 text-[9px] font-medium text-white">
+                              +{imageCount - 1}
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <ImageOff className="text-muted-foreground/60 size-4" />
+                      )}
+                    </Link>
+                    <div className="min-w-0">
+                      <Link
+                        href={`/inventory/${product.slug}`}
+                        className="font-medium text-primary hover:underline"
+                      >
+                        {product.name}
+                      </Link>
+                      <div className="text-muted-foreground text-xs">
+                        {product.brand}
+                        {specSummary(product.summary_specs) &&
+                          ` · ${specSummary(product.summary_specs)}`}
+                      </div>
+                    </div>
+                  </div>
+                </td>
+              <td className="text-muted-foreground px-4 py-3">
                 {product.kind === "unit" ? "Serialised" : "Quantity"}
               </td>
-              <td className="gg-numeric py-3 pr-4 text-right font-medium">
+              <td className="gg-numeric px-4 py-3 text-right font-medium">
                 {product.available_count}
               </td>
-              <td className="gg-numeric text-muted-foreground py-3 pr-4 text-right">
+              <td className="gg-numeric text-muted-foreground px-4 py-3 text-right">
                 {product.from_price === null ? "—" : naira(product.from_price)}
               </td>
-              <td className="py-3 pr-4">
+              <td className="px-4 py-3">
                 {product.available_count === 0 ? (
                   <span className="text-destructive text-xs font-medium">
                     Out of stock
@@ -143,7 +200,7 @@ async function ProductTable({
                   <span className="text-muted-foreground text-xs">In stock</span>
                 )}
               </td>
-              <td className="py-3 text-right">
+              <td className="px-4 py-3 text-right">
                 <DeleteProductDialog
                   slug={product.slug}
                   productName={product.name}
@@ -151,9 +208,11 @@ async function ProductTable({
                 />
               </td>
             </tr>
-          ))}
+              );
+            })}
         </tbody>
       </table>
     </div>
+    </>
   );
 }

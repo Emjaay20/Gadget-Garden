@@ -31,7 +31,7 @@ export default async function OffersPage(props: {
   return (
     <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
       <div className="flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+        <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
           <Handshake className="size-5" />
         </div>
         <div>
@@ -61,6 +61,26 @@ async function OfferQueue({ status, search }: { status: string; search: string }
 
   return (
     <>
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: "To review", value: meta?.counts?.actionable ?? 0, href: "/offers?status=actionable", accent: "text-[#89662e]" },
+          { label: "Accepted", value: meta?.counts?.accepted ?? 0, href: "/offers?status=accepted", accent: "text-primary" },
+          { label: "Countered", value: meta?.counts?.countered ?? 0, href: "/offers?status=countered", accent: "text-foreground" },
+          { label: "Converted / Sold", value: meta?.counts?.converted ?? 0, href: "/offers?status=converted", accent: "text-emerald-700" },
+        ].map((stat) => (
+          <Link
+            key={stat.label}
+            href={stat.href}
+            className="rounded-xl border bg-card px-4 py-3.5 transition-colors hover:border-[#8e9e8c]"
+          >
+            <p className="text-muted-foreground text-xs font-medium">{stat.label}</p>
+            <p className={cn("gg-numeric mt-1 text-2xl font-semibold tracking-tight", stat.accent)}>
+              {stat.value}
+            </p>
+          </Link>
+        ))}
+      </div>
+
       <nav className="mt-6 flex flex-wrap gap-1 border-b">
         {TABS.map((tab) => {
           const active = status === tab.value;

@@ -65,6 +65,26 @@ async function OrderQueue({
 
   return (
     <>
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: "To fulfil", value: meta.counts?.open ?? 0, href: "/orders?status=open", accent: "text-primary" },
+          { label: "Awaiting payment", value: meta.counts?.pending_payment ?? 0, href: "/orders?status=pending_payment", accent: "text-[#89662e]" },
+          { label: "Shipped", value: meta.counts?.shipped ?? 0, href: "/orders?status=shipped", accent: "text-foreground" },
+          { label: "Delivered", value: meta.counts?.delivered ?? 0, href: "/orders?status=delivered", accent: "text-emerald-700" },
+        ].map((stat) => (
+          <Link
+            key={stat.label}
+            href={stat.href}
+            className="rounded-xl border bg-card px-4 py-3.5 transition-colors hover:border-[#8e9e8c]"
+          >
+            <p className="text-muted-foreground text-xs font-medium">{stat.label}</p>
+            <p className={cn("gg-numeric mt-1 text-2xl font-semibold tracking-tight", stat.accent)}>
+              {stat.value}
+            </p>
+          </Link>
+        ))}
+      </div>
+
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-b pb-2">
         <nav className="flex flex-wrap gap-1">
           {TABS.map((tab) => {
@@ -96,49 +116,49 @@ async function OrderQueue({
       </div>
 
       {data.length === 0 ? (
-        <p className="text-muted-foreground py-16 text-center text-sm">
-          Nothing here.
-        </p>
+        <div className="mt-6 rounded-xl border bg-card py-16 text-center text-sm text-muted-foreground">
+          No orders in this queue.
+        </div>
       ) : (
-        <div className="mt-4 overflow-x-auto">
+        <div className="mt-6 overflow-x-auto rounded-xl border bg-card shadow-2xs">
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-muted-foreground border-b text-left">
-                <th className="py-2 pr-4 font-medium">Reference</th>
-                <th className="py-2 pr-4 font-medium">Customer</th>
-                <th className="py-2 pr-4 font-medium">Items</th>
-                <th className="py-2 pr-4 font-medium">Placed</th>
-                <th className="py-2 pr-4 text-right font-medium">Total</th>
-                <th className="py-2 font-medium">Status</th>
+              <tr className="text-muted-foreground border-b bg-muted/40 text-left">
+                <th className="px-4 py-2.5 font-medium">Reference</th>
+                <th className="px-4 py-2.5 font-medium">Customer</th>
+                <th className="px-4 py-2.5 font-medium">Items</th>
+                <th className="px-4 py-2.5 font-medium">Placed</th>
+                <th className="px-4 py-2.5 text-right font-medium">Total</th>
+                <th className="px-4 py-2.5 font-medium">Status</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y">
               {data.map((order) => (
-                <tr key={order.id} className="hover:bg-accent/40 border-b">
-                  <td className="py-3 pr-4">
+                <tr key={order.id} className="hover:bg-accent/40 transition-colors">
+                  <td className="px-4 py-3">
                     <Link
                       href={`/orders/${order.reference}`}
-                      className="gg-numeric font-medium hover:underline"
+                      className="gg-numeric font-medium text-primary hover:underline"
                     >
                       {order.reference}
                     </Link>
                   </td>
-                  <td className="py-3 pr-4">
-                    <div>{order.contact_name}</div>
+                  <td className="px-4 py-3">
+                    <div className="font-medium">{order.contact_name}</div>
                     <div className="text-muted-foreground text-xs">
                       {order.contact_phone}
                     </div>
                   </td>
-                  <td className="text-muted-foreground py-3 pr-4">
+                  <td className="text-muted-foreground px-4 py-3">
                     {order.items?.length ?? 0}
                   </td>
-                  <td className="text-muted-foreground py-3 pr-4 whitespace-nowrap">
+                  <td className="text-muted-foreground px-4 py-3 whitespace-nowrap">
                     {shortDateTime(order.placed_at)}
                   </td>
-                  <td className="gg-numeric py-3 pr-4 text-right font-medium">
+                  <td className="gg-numeric px-4 py-3 text-right font-medium">
                     {naira(order.total)}
                   </td>
-                  <td className="py-3">
+                  <td className="px-4 py-3">
                     <OrderStatusBadge status={order.status} />
                   </td>
                 </tr>
