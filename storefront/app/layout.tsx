@@ -23,13 +23,25 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://gadgetsgarden.aetherhost.app";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Gadgets Garden — Premium laptops you can trust",
     template: "%s · Gadgets Garden",
   },
   description:
     "Premium new and foreign-used laptops in Lagos. Warranty on every item, nationwide delivery, and secure payment before dispatch.",
+  openGraph: {
+    siteName: "Gadgets Garden",
+    type: "website",
+    locale: "en_NG",
+  },
+  twitter: {
+    card: "summary_large_image",
+  },
 };
 
 export default function RootLayout({

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Backoffice\AuditLogController;
+use App\Http\Controllers\Backoffice\CustomerController as BackofficeCustomerController;
 use App\Http\Controllers\Backoffice\ImageController;
 use App\Http\Controllers\Backoffice\InventoryController;
 use App\Http\Controllers\Backoffice\OfferController as BackofficeOfferController;
@@ -223,6 +224,12 @@ Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::post('/offers/{reference}/accept', [BackofficeOfferController::class, 'accept']);
         Route::post('/offers/{reference}/counter', [BackofficeOfferController::class, 'counter']);
         Route::post('/offers/{reference}/decline', [BackofficeOfferController::class, 'decline']);
+    });
+
+    // Customers directory.
+    Route::middleware('permission:'.Permissions::CUSTOMERS_VIEW)->group(function () {
+        Route::get('/customers', [BackofficeCustomerController::class, 'index']);
+        Route::get('/customers/{customer}', [BackofficeCustomerController::class, 'show']);
     });
 
     // Audit trail.

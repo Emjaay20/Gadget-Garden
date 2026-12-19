@@ -8,7 +8,8 @@ import { Reveal } from "@/components/motion/reveal";
 import { ProductOverview } from "@/components/shop/product-overview";
 import { ItemSpecifics } from "@/components/shop/item-specifics";
 import { getProduct } from "@/lib/api";
-import { naira } from "@/lib/format";
+import { CONDITION_LABEL, naira, specSummary } from "@/lib/format";
+import { photosFor } from "@/lib/garden";
 
 /**
  * `params` is a PROMISE in Next 16 — synchronous access was removed. The
@@ -28,15 +29,47 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ? `${product.price_is_from ? "From " : ""}${naira(product.from_price)}`
     : "Sold out";
 
+  const specs = specSummary(product.summary_specs);
+  const condition = product.condition ? CONDITION_LABEL[product.condition] : null;
+  const warranty =
+    product.warranty_months > 0
+      ? `${product.warranty_months}-month warranty`
+      : "Showroom warranty";
+
+  const metaParts = [price, specs, condition, warranty].filter(Boolean);
+  const summary =
+    product.short_description && !specs
+      ? `${price} · ${product.short_description}`
+      : `${metaParts.join(" · ")}. Computer Village, Ikeja — nationwide delivery.`;
+
+  const heroImage = photosFor(product)[0];
+  const ogImages = heroImage
+    ? [
+        {
+          url: heroImage.url,
+          alt: `${product.name} — ${price}`,
+          width: 1200,
+          height: 900,
+        },
+      ]
+    : undefined;
+
   return {
-    title: product.name,
-    description:
-      product.short_description ??
-      `${product.name} — ${price}. Warranty included, nationwide delivery.`,
+    title: `${product.name} — ${price}`,
+    description: summary,
     openGraph: {
-      title: `${product.name} — ${price}`,
-      description: product.short_description ?? undefined,
-      images: product.images[0] ? [product.images[0].url] : undefined,
+      title: `${product.name} — ${price} | Gadgets Garden`,
+      description: summary,
+      type: "website",
+      siteName: "Gadgets Garden",
+      url: `/product/${encodeURIComponent(product.slug)}`,
+      images: ogImages,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${product.name} — ${price} | Gadgets Garden`,
+      description: summary,
+      images: heroImage ? [heroImage.url] : undefined,
     },
   };
 }

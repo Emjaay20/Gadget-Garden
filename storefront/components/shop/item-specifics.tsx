@@ -1,15 +1,17 @@
 import {
   Cpu,
+  FolderOpen,
   HardDrive,
   Laptop,
   Layers,
   Monitor,
   Palette,
   ShieldCheck,
-  Sparkles,
+  SlidersHorizontal,
   Zap,
 } from "lucide-react";
 
+import { CONDITION_LABEL } from "@/lib/format";
 import type { Product, ProductUnit } from "@/lib/types";
 
 interface ItemSpecificsProps {
@@ -95,6 +97,19 @@ export function ItemSpecifics({ product, selectedUnit }: ItemSpecificsProps) {
       icon: Laptop,
     },
     {
+      label: "Category",
+      value: product.category?.name ?? null,
+      icon: FolderOpen,
+    },
+    {
+      label: "Condition",
+      value:
+        (selectedUnit?.condition && CONDITION_LABEL[selectedUnit.condition]) ||
+        (product.condition && CONDITION_LABEL[product.condition]) ||
+        null,
+      icon: SlidersHorizontal,
+    },
+    {
       label: "Warranty",
       value: product.warranty_months > 0 ? `${product.warranty_months} Months Warranty` : "Showroom Warranty",
       icon: ShieldCheck,
@@ -104,11 +119,11 @@ export function ItemSpecifics({ product, selectedUnit }: ItemSpecificsProps) {
   if (specsList.length === 0) return null;
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-6 shadow-xs">
+    <div className="rounded-2xl border border-border bg-white p-6 shadow-xs">
       <div className="flex items-center gap-2 border-b pb-4 mb-4">
-        <Sparkles className="size-4 text-primary" />
-        <h2 className="text-sm font-semibold tracking-wider uppercase text-foreground">
-          Item Specifics & Technical Specifications
+        <SlidersHorizontal className="size-4 text-primary" />
+        <h2 className="text-xs font-semibold tracking-[0.16em] uppercase text-foreground">
+          Item Specifics &amp; Technical Specifications
         </h2>
       </div>
 

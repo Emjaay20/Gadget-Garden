@@ -12,6 +12,7 @@ import {
   Package,
   ScrollText,
   SlidersHorizontal,
+  UserCheck,
   Users,
 } from "lucide-react";
 
@@ -34,6 +35,7 @@ const LINKS: Array<{
   requires: Permission;
 }> = [
   { href: "/orders", label: "Orders", icon: Package, requires: "orders.view" },
+  { href: "/customers", label: "Customers", icon: UserCheck, requires: "customers.view" },
   { href: "/offers", label: "Negotiations", icon: Handshake, requires: "offers.manage" },
   { href: "/inventory", label: "Inventory", icon: Boxes, requires: "inventory.view" },
   { href: "/ledger", label: "Stock ledger", icon: ScrollText, requires: "inventory.view" },
