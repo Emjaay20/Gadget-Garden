@@ -8,8 +8,10 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductUnit;
 use App\Models\Payment;
+use App\Notifications\LayawayUpdate;
 use App\Payments\MockLedger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class WishlistAndLayawayTest extends TestCase
@@ -59,10 +61,14 @@ class WishlistAndLayawayTest extends TestCase
         $this->assertSame(0, $order->layaway_paid_amount);
         $this->assertTrue($order->layaway_due_at->between(now()->addDays(29), now()->addDays(31)));
         $this->assertSame(ProductUnit::STATUS_RESERVED, $unit->fresh()->status);
+        $this->travel(25)->hours();
+        $this->artisan('orders:expire-unpaid')->assertSuccessful();
+        $this->assertSame(ProductUnit::STATUS_AVAILABLE, $unit->fresh()->status);
     }
 
     public function test_verified_layaway_payments_accumulate_before_stock_is_sold(): void
     {
+        Notification::fake();
         config(['shop.provider' => 'mock']);
         $zone = DeliveryZone::factory()->create(['slug' => 'lagos', 'fee' => 0]);
         $unit = ProductUnit::factory()->for(Product::factory()->create())->create(['price' => 600_000]);
@@ -77,12 +83,18 @@ class WishlistAndLayawayTest extends TestCase
         $first = $this->postJson('/api/shop/payments/initialize', ['reference' => $reference])
             ->assertOk()->json('data');
         $this->assertSame(120_000, $first['amount']);
+        $this->postJson('/api/shop/payments/initialize', ['reference' => $reference, 'amount' => 130000])->assertStatus(409);
+        $this->assertSame(1, Payment::count());
         MockLedger::settle(Payment::latest('id')->value('provider_reference'), 'success', 120_000);
         $this->postJson('/api/shop/payments/verify', ['reference' => $reference])
             ->assertOk()->assertJsonPath('data.status', Order::PENDING_PAYMENT);
 
         $this->assertSame(120_000, Order::where('reference', $reference)->value('layaway_paid_amount'));
+        Notification::assertSentOnDemand(LayawayUpdate::class, fn ($mail) => $mail->receipt === 120_000);
         $this->assertSame(ProductUnit::STATUS_RESERVED, $unit->fresh()->status);
+        $this->assertTrue($unit->fresh()->reserved_until->gt(now()->addDays(29)));
+        $this->getJson('/api/shop/orders/'.$reference)->assertJsonPath('data.layaway_minimum_payment', 10000);
+        $this->postJson('/api/shop/payments/initialize', ['reference' => $reference, 'amount' => 9000])->assertUnprocessable();
 
         $second = $this->postJson('/api/shop/payments/initialize', ['reference' => $reference, 'amount' => 480_000])
             ->assertOk()->json('data');

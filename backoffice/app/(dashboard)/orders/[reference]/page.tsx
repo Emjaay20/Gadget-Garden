@@ -126,6 +126,7 @@ export default async function OrderPage({ params }: Props) {
 
             <dl className="mt-4 space-y-1.5 text-sm">
               <Row label="Subtotal" value={naira(order.subtotal)} />
+              {order.discount_amount > 0 && <Row label="Discount" value={"−" + naira(order.discount_amount)} />}
               <Row
                 label="Delivery"
                 value={order.delivery_fee === 0 ? "Free" : naira(order.delivery_fee)}
@@ -134,11 +135,16 @@ export default async function OrderPage({ params }: Props) {
                 <dt>Total</dt>
                 <dd className="gg-numeric">{naira(order.total)}</dd>
               </div>
+              {order.payment_mode === "layaway" && <>
+                <Row label="Paid so far" value={naira(order.layaway_paid_amount)} />
+                <Row label="Balance" value={naira(order.layaway_balance ?? 0)} />
+                {order.layaway_due_at && <Row label="Balance due" value={new Date(order.layaway_due_at).toLocaleDateString("en-NG", {timeZone:"Africa/Lagos"})} />}
+              </>}
               {canSeeMargin && totalCost > 0 && (
                 <div className="text-muted-foreground flex justify-between pt-1 text-xs">
                   <dt>Margin</dt>
                   <dd className="gg-numeric">
-                    {naira(order.subtotal - totalCost)}
+                    {naira(order.subtotal - order.discount_amount - totalCost)}
                   </dd>
                 </div>
               )}
@@ -183,9 +189,10 @@ export default async function OrderPage({ params }: Props) {
         </div>
 
         <aside className="space-y-6">
+          {order.needs_deposit_review && <p className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">Overdue deposit. This device is still reserved. Review the payment history and contact the customer before any cancellation.</p>}
           <OfflinePaymentDialog
             reference={order.reference}
-            orderTotal={order.total}
+            orderTotal={order.layaway_balance ?? order.total}
             orderStatus={order.status}
           />
 

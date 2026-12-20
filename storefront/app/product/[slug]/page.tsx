@@ -9,15 +9,21 @@ import { ProductOverview } from "@/components/shop/product-overview";
 import { ItemSpecifics } from "@/components/shop/item-specifics";
 import { getProduct } from "@/lib/api";
 import { CONDITION_LABEL, naira, specSummary } from "@/lib/format";
-import { photosFor } from "@/lib/garden";
+import { photosFor, productLink } from "@/lib/garden";
 
 /**
  * `params` is a PROMISE in Next 16 — synchronous access was removed. The
  * generated `PageProps` helper types it correctly.
  */
-type Props = { params: Promise<{ slug: string }> };
+type Props = {
+  params: Promise<{ slug: string }>;
+  searchParams: Promise<{ unit?: string | string[] }>;
+};
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+  searchParams,
+}: Props): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProduct(slug);
 
@@ -25,12 +31,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return { title: "Not found" };
   }
 
-  const price = product.from_price
-    ? `${product.price_is_from ? "From " : ""}${naira(product.from_price)}`
-    : "Sold out";
+  const { unit } = await searchParams;
+  const requested = Array.isArray(unit) ? unit[0] : unit;
+  const selected = product.units?.find((u) => u.sku === requested);
+  if (requested && !selected && product.kind === "unit") {
+    return {
+      title: product.name + " — Unit unavailable",
+      robots: { index: false },
+    };
+  }
+  const price = selected
+    ? naira(selected.price)
+    : product.from_price
+      ? `${product.price_is_from ? "From " : ""}${naira(product.from_price)}`
+      : "Sold out";
 
-  const specs = specSummary(product.summary_specs);
-  const condition = product.condition ? CONDITION_LABEL[product.condition] : null;
+  const specs = specSummary(selected?.specs ?? product.summary_specs);
+  const state = selected?.condition ?? product.condition;
+  const condition = state ? CONDITION_LABEL[state] : null;
   const warranty =
     product.warranty_months > 0
       ? `${product.warranty_months}-month warranty`
@@ -42,7 +60,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       ? `${price} · ${product.short_description}`
       : `${metaParts.join(" · ")}. Computer Village, Ikeja — nationwide delivery.`;
 
-  const heroImage = photosFor(product)[0];
+  const heroImage = photosFor(product, selected)[0];
   const ogImages = heroImage
     ? [
         {
@@ -62,7 +80,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       description: summary,
       type: "website",
       siteName: "Gadgets Garden",
-      url: `/product/${encodeURIComponent(product.slug)}`,
+      url: productLink(product.slug, selected?.sku),
       images: ogImages,
     },
     twitter: {

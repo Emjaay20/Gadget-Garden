@@ -374,6 +374,23 @@ class ShopCatalogueApiTest extends TestCase
         $this->assertNotNull($empty);
     }
 
+    public function test_laptop_links_cover_live_categories_and_preserve_price_filters(): void
+    {
+        foreach (['business-laptop' => 600000, 'gaming' => 950000, 'gaming-laptop' => 800000, 'workstation' => 900000, 'phones' => 300000] as $slug => $price) {
+            $category = Category::firstOrCreate(['slug' => $slug], ['name' => $slug, 'is_active' => true]);
+            $this->laptop($slug, [$price], ['category_id' => $category->id]);
+        }
+
+        $links = collect($this->getJson('/api/shop/categories')->json('data'))->pluck('product_count', 'slug');
+        $this->assertSame(4, $links['laptops']);
+        $this->assertSame(2, $links['gaming']);
+        $this->assertFalse($links->has('gaming-laptop'));
+        $this->getJson('/api/shop/products?category=laptops&max_price=700000')
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.slug', 'business-laptop');
+        $this->getJson('/api/shop/products?category=gaming')->assertJsonCount(2, 'data');
+        $this->getJson('/api/shop/products?category=gaming-laptop')->assertJsonCount(2, 'data');
+    }
+
     public function test_delivery_zones_are_public(): void
     {
         DeliveryZone::factory()->create(['slug' => 'lagos', 'fee' => 3_500]);

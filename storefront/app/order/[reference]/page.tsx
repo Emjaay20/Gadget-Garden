@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CheckCircle2, Clock, MessageCircle, Package, ShieldCheck, Tag } from "lucide-react";
+import {
+  CheckCircle2,
+  Clock,
+  MessageCircle,
+  Package,
+  ShieldCheck,
+  Tag,
+} from "lucide-react";
 
 import { OrderStatusTimeline } from "@/components/shop/order-status-timeline";
 import { PayPanel } from "@/components/shop/pay-panel";
@@ -17,18 +24,6 @@ export const metadata: Metadata = {
 
 type Props = { params: Promise<{ reference: string }> };
 
-/**
- * The order confirmation and status page.
- *
- * Reachable by anyone holding the reference — which is the point: there are no
- * customer accounts, so the reference IS the credential. It is random enough not
- * to be guessable, and the resource behind it carries only what the buyer
- * already knows.
- *
- * The payment instructions themselves land in phase 5, with the Xendify
- * gateway. Until then this confirms the order exists and that the machines are
- * being held.
- */
 export default async function OrderPage({ params }: Props) {
   const { reference } = await params;
   const order = await getOrder(reference);
@@ -37,6 +32,7 @@ export default async function OrderPage({ params }: Props) {
     notFound();
   }
 
+  const expired = order.status === "pending_payment" && order.hold_expired;
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-12 sm:px-6">
       <div className="text-center">
@@ -53,18 +49,26 @@ export default async function OrderPage({ params }: Props) {
         </p>
       </div>
 
-      {order.status === "pending_payment" && order.reserved_until && (
-        <div className="border-border mt-8 flex items-start gap-3 rounded-xl border p-5">
-          <Clock className="text-gg-blue mt-0.5 size-5 shrink-0" />
-          <div>
-            <p className="font-medium">Your items are being held</p>
-            <p className="text-muted-foreground mt-1 text-sm text-pretty">
-              We have taken them off the shelf for you — nobody else can buy them
-              while you pay.
-            </p>
+      {!expired &&
+        order.status === "pending_payment" &&
+        order.reserved_until && (
+          <div className="border-border mt-8 flex items-start gap-3 rounded-xl border p-5">
+            <Clock className="text-gg-blue mt-0.5 size-5 shrink-0" />
+            <div>
+              <p className="font-medium">Your items are being held</p>
+              <p className="text-muted-foreground mt-1 text-sm text-pretty">
+                {order.payment_mode === "layaway" && !order.layaway_paid_amount
+                  ? "Deposit"
+                  : "Payment"}{" "}
+                due by{" "}
+                {new Date(order.reserved_until).toLocaleString("en-NG", {
+                  timeZone: "Africa/Lagos",
+                })}{" "}
+                WAT.
+              </p>
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
       {/*
         The pay screen. Rendered for any order that is not yet settled, including
@@ -72,16 +76,37 @@ export default async function OrderPage({ params }: Props) {
         still held.
       */}
       <div className="mt-6">
-        <PayPanel
-          reference={order.reference}
-          total={order.total}
-          initialStatus={order.status}
-          paymentMode={order.payment_mode}
-          layawayPaidAmount={order.layaway_paid_amount}
-          layawayBalance={order.layaway_balance}
-          layawayMinimumPayment={order.layaway_minimum_payment}
-          layawayDueAt={order.layaway_due_at}
-        />
+        {expired ? (
+          <div className="rounded-xl border bg-card p-5">
+            <h2 className="font-semibold">Payment deadline passed</h2>
+            <p className="my-3">
+              {order.layaway_paid_amount
+                ? "Your payments are recorded. Please contact us for review before sending more money."
+                : "Contact the store to confirm availability before making a payment."}
+            </p>
+            <a className="garden-link" href={BUSINESS.whatsappUrl}>
+              Contact the store
+            </a>
+          </div>
+        ) : (
+          <PayPanel
+            key={
+              order.reference +
+              ":" +
+              order.status +
+              ":" +
+              order.layaway_paid_amount
+            }
+            reference={order.reference}
+            total={order.total}
+            initialStatus={order.status}
+            paymentMode={order.payment_mode}
+            layawayPaidAmount={order.layaway_paid_amount}
+            layawayBalance={order.layaway_balance}
+            layawayMinimumPayment={order.layaway_minimum_payment}
+            layawayDueAt={order.layaway_due_at}
+          />
+        )}
       </div>
 
       <div className="mt-6">
@@ -165,13 +190,17 @@ export default async function OrderPage({ params }: Props) {
           <ShieldCheck className="text-emerald-600 dark:text-emerald-400 size-5 shrink-0 mt-0.5" />
           <div className="flex-1">
             <div className="flex items-center gap-2">
-              <h3 className="font-semibold text-sm">90-Day Direct Hardware Warranty</h3>
+              <h3 className="font-semibold text-sm">
+                90-Day Direct Hardware Warranty
+              </h3>
               <span className="rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase">
                 Active
               </span>
             </div>
             <p className="text-muted-foreground mt-1 text-xs text-pretty">
-              Every unit undergoes hardware testing before dispatch from Computer Village, Ikeja. Create a free customer account to save your digital warranty certificate and track future purchases.
+              Every unit undergoes hardware testing before dispatch from
+              Computer Village, Ikeja. Create a free customer account to save
+              your digital warranty certificate and track future purchases.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button asChild size="sm" variant="secondary" className="text-xs">

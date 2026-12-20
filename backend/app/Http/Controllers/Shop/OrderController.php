@@ -42,7 +42,7 @@ class OrderController extends Controller
             'items.*.product_id' => ['nullable', 'integer'],
             'items.*.product_unit_id' => ['nullable', 'integer'],
             'items.*.quantity' => ['nullable', 'integer', 'min:1', 'max:20'],
-            'delivery_zone' => ['nullable', 'string', 'exists:delivery_zones,slug'],
+            'delivery_zone' => ['nullable', 'string', 'exists:delivery_zones,slug,is_active,true'],
             'coupon_code' => ['nullable', 'string', 'max:50'],
             'email' => ['nullable', 'email'],
         ]);
@@ -56,7 +56,7 @@ class OrderController extends Controller
             ->sum(fn ($line) => $line->lineTotal());
 
         $zone = isset($validated['delivery_zone'])
-            ? DeliveryZone::where('slug', $validated['delivery_zone'])->first()
+            ? DeliveryZone::active()->where('slug', $validated['delivery_zone'])->first()
             : null;
 
         $deliveryFee = $this->cart->deliveryFee($zone, $subtotal);
@@ -115,8 +115,9 @@ class OrderController extends Controller
      */
     public function store(PlaceOrderRequest $request): JsonResponse
     {
+        abort_if(config('shop.provider') === 'disabled', 503, 'Online payments are not available yet. Please contact the store.');
         $validated = $request->validated();
-        $zone = DeliveryZone::where('slug', $validated['delivery_zone'])->firstOrFail();
+        $zone = DeliveryZone::active()->where('slug', $validated['delivery_zone'])->firstOrFail();
 
         try {
             $order = $this->orders->place(

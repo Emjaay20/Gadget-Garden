@@ -17,4 +17,7 @@ Artisan::command('inspire', function () {
 */
 Schedule::command('orders:expire-unpaid')
     ->hourly()
-    ->withoutOverlapping();
+    ->withoutOverlapping(30);
+
+Schedule::command('orders:remind-layaway')->hourly()->withoutOverlapping(30);
+Schedule::command('auth:clear-resets customers')->daily();

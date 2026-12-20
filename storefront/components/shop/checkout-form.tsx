@@ -3,7 +3,15 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, Clock3, Loader2, Lock, Tag, X } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock3,
+  Loader2,
+  Lock,
+  Tag,
+  X,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +25,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCart } from "@/lib/cart-store";
-import { getCachedCustomer, fetchCustomerProfile } from "@/lib/customer-auth";
+import { fetchCustomerProfile } from "@/lib/customer-auth";
 import { naira } from "@/lib/format";
 import {
   placeOrder,
@@ -26,6 +34,7 @@ import {
   validateCoupon,
   type ResolvedCart,
 } from "@/lib/shop-client";
+import type { CheckoutOptions } from "@/lib/api";
 import type { Customer, DeliveryZone } from "@/lib/types";
 
 /**
@@ -39,7 +48,13 @@ import type { Customer, DeliveryZone } from "@/lib/types";
  * customer sees is what the server will charge — not a client-side estimate
  * that might disagree.
  */
-export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
+export function CheckoutForm({
+  zones,
+  options,
+}: {
+  zones: DeliveryZone[];
+  options: CheckoutOptions;
+}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const offerReference = searchParams.get("offer") ?? "";
@@ -53,7 +68,13 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [formError, setFormError] = useState<string | null>(null);
-  const [paymentMode, setPaymentMode] = useState<"full" | "layaway">("full");
+  const [choice, setPaymentMode] = useState<"full" | "layaway">("full");
+
+  const canReserve =
+    options.layaway.enabled &&
+    entries.length === 1 &&
+    !!entries[0]?.product_unit_id;
+  const paymentMode = canReserve ? choice : "full";
 
   // Coupon state
   const [couponCodeInput, setCouponCodeInput] = useState(initialCoupon);
@@ -63,15 +84,15 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
 
   // Load customer if logged in
   useEffect(() => {
-    const cached = getCachedCustomer();
-    if (cached) {
-      setCustomer(cached);
-    }
-    fetchCustomerProfile().then((data) => {
-      if (data?.customer) {
-        setCustomer(data.customer);
-      }
-    });
+    fetchCustomerProfile()
+      .then((data) => {
+        if (data?.customer) {
+          setCustomer(data.customer);
+        }
+      })
+      .catch(() => {
+        /* Guest checkout still works if the profile is unavailable. */
+      });
   }, []);
 
   // Identifies the exact cart+zone+coupon combination the current totals belong to
@@ -92,7 +113,9 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
         setCart(resolved);
         setPricedFor(priceKey);
         if (appliedCoupon && resolved.coupon && !resolved.coupon.valid) {
-          setCouponError(resolved.coupon.error || "Coupon could not be applied.");
+          setCouponError(
+            resolved.coupon.error || "Coupon could not be applied.",
+          );
           setAppliedCoupon("");
         } else {
           setCouponError(null);
@@ -131,8 +154,10 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
       );
       setAppliedCoupon(res.code);
       setCouponError(null);
-    } catch (err: any) {
-      setCouponError(err.message || "Invalid coupon code.");
+    } catch (err) {
+      setCouponError(
+        err instanceof Error ? err.message : "Invalid coupon code.",
+      );
     } finally {
       setIsApplyingCoupon(false);
     }
@@ -197,7 +222,10 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
   const selectedZone = zones.find((z) => z.slug === zone);
 
   return (
-    <form onSubmit={onSubmit} className="mt-8 grid gap-10 lg:grid-cols-[1fr_340px]">
+    <form
+      onSubmit={onSubmit}
+      className="mt-8 grid gap-10 lg:grid-cols-[1fr_340px]"
+    >
       <div className="space-y-8">
         {customer ? (
           <div className="border-border/60 bg-muted/30 flex items-center justify-between rounded-xl border p-4 text-sm">
@@ -205,14 +233,20 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
               <CheckCircle2 className="text-emerald-500 size-4" />
               Signed in as <strong>{customer.name}</strong> ({customer.email})
             </span>
-            <Link href="/account" className="text-xs text-muted-foreground underline underline-offset-4">
+            <Link
+              href="/account"
+              className="text-xs text-muted-foreground underline underline-offset-4"
+            >
               My account
             </Link>
           </div>
         ) : (
           <div className="border-border flex items-center justify-between rounded-xl border border-dashed p-4 text-xs text-muted-foreground">
             <span>Already have an account? Sign in for instant autofill.</span>
-            <Link href="/account/login" className="font-semibold text-foreground underline underline-offset-4">
+            <Link
+              href="/account/login"
+              className="font-semibold text-foreground underline underline-offset-4"
+            >
               Sign in
             </Link>
           </div>
@@ -256,7 +290,8 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
               <SelectContent>
                 {zones.map((option) => (
                   <SelectItem key={option.slug} value={option.slug}>
-                    {option.name} — {option.fee === 0 ? "Free" : naira(option.fee)}
+                    {option.name} —{" "}
+                    {option.fee === 0 ? "Free" : naira(option.fee)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -311,13 +346,57 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
 
         <Fieldset title="How would you like to pay?">
           <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border p-4">
-            <input type="radio" name="payment-mode" checked={paymentMode === "full"} onChange={() => setPaymentMode("full")} className="mt-1" />
-            <span><span className="font-medium">Pay in full</span><span className="mt-1 block text-sm text-muted-foreground">Receive your private bank-transfer details for the complete amount.</span></span>
+            <input
+              type="radio"
+              name="payment-mode"
+              checked={paymentMode === "full"}
+              onChange={() => setPaymentMode("full")}
+              className="mt-1"
+            />
+            <span>
+              <span className="font-medium">Pay in full</span>
+              <span className="mt-1 block text-sm text-muted-foreground">
+                Pay the complete amount before dispatch.
+              </span>
+            </span>
           </label>
-          <label className={`flex items-start gap-3 rounded-xl border p-4 ${entries.length === 1 && entries[0]?.product_unit_id ? "cursor-pointer border-border" : "cursor-not-allowed border-border/60 opacity-60"}`}>
-            <input type="radio" name="payment-mode" disabled={!(entries.length === 1 && entries[0]?.product_unit_id)} checked={paymentMode === "layaway"} onChange={() => setPaymentMode("layaway")} className="mt-1" />
-            <span><span className="flex items-center gap-1.5 font-medium"><Clock3 className="size-4" />Reserve & pay gradually</span><span className="mt-1 block text-sm text-muted-foreground">Reserve one laptop for 30 days. Pay at least 20% today, then make secure payments whenever you are ready. We dispatch only after the full balance clears.</span>{!(entries.length === 1 && entries[0]?.product_unit_id) && <span className="mt-2 block text-xs text-muted-foreground">Available for one serialized laptop at a time.</span>}</span>
-          </label>
+          {options.layaway.enabled && (
+            <label
+              className={`flex items-start gap-3 rounded-xl border p-4 ${entries.length === 1 && entries[0]?.product_unit_id ? "cursor-pointer border-border" : "cursor-not-allowed border-border/60 opacity-60"}`}
+            >
+              <input
+                type="radio"
+                name="payment-mode"
+                disabled={
+                  !(entries.length === 1 && entries[0]?.product_unit_id)
+                }
+                checked={paymentMode === "layaway"}
+                onChange={() => setPaymentMode("layaway")}
+                className="mt-1"
+              />
+              <span>
+                <span className="flex items-center gap-1.5 font-medium">
+                  <Clock3 className="size-4" />
+                  Reserve & pay gradually
+                </span>
+                <span className="mt-1 block text-sm text-muted-foreground">
+                  Pay at least {options.layaway.deposit_percent}% (minimum{" "}
+                  {naira(options.layaway.minimum_payment)} or the remaining
+                  balance) within {options.hold_hours} hours. Complete payment
+                  within {options.layaway.term_days} days of ordering. We
+                  dispatch after full payment.
+                </span>
+                {!(entries.length === 1 && entries[0]?.product_unit_id) && (
+                  <span className="mt-2 block text-xs text-muted-foreground">
+                    Available for one serialized laptop at a time.
+                  </span>
+                )}
+              </span>
+            </label>
+          )}
+          <Link href="/buying#instalments" className="garden-link">
+            Reservation and cancellation information
+          </Link>
         </Fieldset>
       </div>
 
@@ -337,7 +416,10 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
             <>
               <ul className="border-border mt-4 divide-y text-xs">
                 {cart.lines.map((line) => (
-                  <li key={line.key} className="flex justify-between gap-4 py-2">
+                  <li
+                    key={line.key}
+                    className="flex justify-between gap-4 py-2"
+                  >
                     <span className="min-w-0 truncate">
                       {line.name}
                       {line.quantity > 1 && ` × ${line.quantity}`}
@@ -357,7 +439,9 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Delivery</dt>
                   <dd className="gg-numeric">
-                    {cart.delivery_fee === 0 ? "Free" : naira(cart.delivery_fee)}
+                    {cart.delivery_fee === 0
+                      ? "Free"
+                      : naira(cart.delivery_fee)}
                   </dd>
                 </div>
                 {cart.discount_amount && cart.discount_amount > 0 ? (
@@ -366,7 +450,9 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
                       <Tag className="size-3.5" />
                       Discount ({appliedCoupon})
                     </dt>
-                    <dd className="gg-numeric">−{naira(cart.discount_amount)}</dd>
+                    <dd className="gg-numeric">
+                      −{naira(cart.discount_amount)}
+                    </dd>
                   </div>
                 ) : null}
               </dl>
@@ -394,7 +480,9 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
                       <Input
                         placeholder="Promo code (e.g. WELCOME5K)"
                         value={couponCodeInput}
-                        onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                        onChange={(e) =>
+                          setCouponCodeInput(e.target.value.toUpperCase())
+                        }
                         className="h-8 text-xs font-mono"
                       />
                       <Button
@@ -409,7 +497,9 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
                       </Button>
                     </div>
                     {couponError && (
-                      <p className="text-[11px] text-destructive">{couponError}</p>
+                      <p className="text-[11px] text-destructive">
+                        {couponError}
+                      </p>
                     )}
                   </div>
                 )}
@@ -463,7 +553,8 @@ export function CheckoutForm({ zones }: { zones: DeliveryZone[] }) {
           </Button>
 
           <p className="text-muted-foreground mt-3 text-xs text-pretty">
-            You will get bank transfer details on the next screen. {paymentMode === "layaway" ? "Your laptop is held for 30 days while you complete the balance." : "Your items are held for you until payment clears."}
+            Complete payment on the next screen. Unpaid holds expire after{" "}
+            {options.hold_hours} hours.
           </p>
 
           <p className="text-muted-foreground mt-2 text-xs">

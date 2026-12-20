@@ -39,7 +39,7 @@ class CustomerWelcome extends Notification implements ShouldQueue
             ->line('We are Lagos’s premier gadget retailer based in Computer Village, Ikeja. Every laptop we stock is physically tested, graded, and comes with a direct hardware warranty.')
             ->line('**Your First Purchase Gift:**')
             ->line('Use code **WELCOME5K** at checkout to get ₦5,000 off your first laptop order over ₦150,000.')
-            ->action('Start Browsing Laptops', config('app.url') ?? 'http://localhost:3000')
+            ->action('Browse laptops', rtrim(config('shop.storefront_url'), '/').'/shop?category=laptops')
             ->line('You can log in to your account anytime to view your past orders, active deliveries, and digital warranty certificates.')
             ->salutation('Gadgets Garden — QUALITY. TRUST. PERFORMANCE.');
     }

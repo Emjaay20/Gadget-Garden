@@ -7,6 +7,7 @@ use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\StockMovement;
 use App\Notifications\OrderConfirmed;
+use App\Notifications\LayawayUpdate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
@@ -81,6 +82,11 @@ class SettlesPayments
                 $order->forceFill(['layaway_paid_amount' => $newPaidAmount])->save();
 
                 if ($newPaidAmount < $order->total) {
+                    $order->forceFill(['reserved_until' => $order->layaway_due_at])->save();
+                    $order->units()->where('status', 'reserved')->update(['reserved_until' => $order->layaway_due_at]);
+                    DB::afterCommit(fn () => Notification::route('mail', $order->contact_email)
+                        ->notify(new LayawayUpdate($order, $paid)));
+
                     return false;
                 }
             }

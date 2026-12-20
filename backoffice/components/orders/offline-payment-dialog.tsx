@@ -54,9 +54,9 @@ export function OfflinePaymentDialog({
       return;
     }
 
-    const amount = parseInt(amountPaid, 10);
-    if (isNaN(amount) || amount < orderTotal) {
-      toast.error(`Amount must at least equal the order total (${naira(orderTotal)}).`);
+    const amount = Number(amountPaid);
+    if (!Number.isSafeInteger(amount) || amount !== orderTotal) {
+      toast.error(`Enter the exact outstanding balance (${naira(orderTotal)}).`);
       return;
     }
 
@@ -136,7 +136,7 @@ export function OfflinePaymentDialog({
                 onChange={(e) => setAmountPaid(e.target.value)}
                 required
               />
-              <p className="text-xs text-muted-foreground">Order total: {naira(orderTotal)}</p>
+              <p className="text-xs text-muted-foreground">Outstanding balance: {naira(orderTotal)}</p>
             </div>
 
             <div className="space-y-1.5">

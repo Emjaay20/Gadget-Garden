@@ -81,6 +81,10 @@ class BackofficeManualOrderAndPaymentTest extends TestCase
         $reference = $createRes->json('data.reference');
 
         // Now reconcile/verify the bank transfer
+        $this->actingAs($sales)->postJson("/api/orders/{$reference}/verify-offline-payment", [
+            'method' => 'bank_transfer', 'transaction_reference' => 'incorrect-total', 'amount_paid' => 1000,
+        ])->assertUnprocessable();
+        $this->assertDatabaseMissing('payments', ['provider_transaction_id' => 'incorrect-total']);
         $verifyRes = $this->actingAs($sales)->postJson("/api/orders/{$reference}/verify-offline-payment", [
             'method' => 'bank_transfer',
             'transaction_reference' => 'STANBIC-SESSION-998822',

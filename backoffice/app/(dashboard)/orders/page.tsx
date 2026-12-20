@@ -174,6 +174,7 @@ async function OrderQueue({
                   </td>
                   <td className="px-4 py-3">
                     <OrderStatusBadge status={order.status} />
+                    {order.needs_deposit_review && <p className="mt-1 text-xs font-medium text-amber-800">Overdue deposit · review required</p>}
                   </td>
                 </tr>
               ))}

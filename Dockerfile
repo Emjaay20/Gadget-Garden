@@ -8,6 +8,8 @@ COPY storefront/package*.json ./
 RUN npm ci
 
 COPY storefront/ ./
+ARG NEXT_PUBLIC_SITE_URL=https://gadgetsgarden.aetherhost.app
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 ENV NODE_ENV=production
 ENV API_URL=http://127.0.0.1:8000/api
 RUN npm run build

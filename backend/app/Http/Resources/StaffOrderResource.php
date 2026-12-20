@@ -33,8 +33,14 @@ class StaffOrderResource extends JsonResource
             'next_statuses' => OrderTransitions::nextFor($this->resource),
 
             'subtotal' => (int) $this->subtotal,
+            'discount_amount' => (int) $this->discount_amount,
             'delivery_fee' => (int) $this->delivery_fee,
             'total' => (int) $this->total,
+            'payment_mode' => $this->payment_mode,
+            'layaway_paid_amount' => (int) $this->layaway_paid_amount,
+            'layaway_balance' => $this->isLayaway() ? $this->layawayBalance() : null,
+            'layaway_due_at' => $this->layaway_due_at?->toIso8601String(),
+            'needs_deposit_review' => $this->isLayaway() && $this->layaway_paid_amount > 0 && $this->hasExpired(),
             'currency' => $this->currency,
 
             'contact_name' => $this->contact_name,

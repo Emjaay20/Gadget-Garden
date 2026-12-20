@@ -34,7 +34,7 @@ class OrderResource extends JsonResource
             'payment_mode' => $this->payment_mode,
             'layaway_paid_amount' => (int) $this->layaway_paid_amount,
             'layaway_balance' => $this->isLayaway() ? $this->layawayBalance() : null,
-            'layaway_minimum_payment' => $this->layaway_minimum_payment === null ? null : (int) $this->layaway_minimum_payment,
+            'layaway_minimum_payment' => $this->nextPaymentMinimum(),
             'layaway_due_at' => $this->layaway_due_at?->toIso8601String(),
 
             'contact_name' => $this->contact_name,
@@ -44,6 +44,7 @@ class OrderResource extends JsonResource
             'placed_at' => $this->placed_at?->toIso8601String(),
             'paid_at' => $this->paid_at?->toIso8601String(),
             // What the pay screen counts down to.
+            'hold_expired' => $this->hasExpired(),
             'reserved_until' => $this->reserved_until?->toIso8601String(),
 
             'address' => $this->whenLoaded('address', fn () => [

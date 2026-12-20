@@ -183,6 +183,13 @@ class OrderController extends Controller
             ]);
         }
 
+        $balance = $order->isLayaway() ? $order->layawayBalance() : (int) $order->total;
+        if ((int) $validated['amount_paid'] !== $balance) {
+            throw ValidationException::withMessages([
+                'amount_paid' => ['Manual settlement requires the exact outstanding balance of ₦'.number_format($balance).'.'],
+            ]);
+        }
+
         $payment = Payment::create([
             'order_id' => $order->id,
             'provider' => $validated['method'],

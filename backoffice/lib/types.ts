@@ -203,6 +203,12 @@ export type OrderStatus =
   | "cancelled";
 
 export type StaffOrder = {
+  discount_amount: number;
+  payment_mode: "full" | "layaway";
+  layaway_paid_amount: number;
+  layaway_balance: number | null;
+  layaway_due_at: string | null;
+  needs_deposit_review: boolean;
   id: string;
   reference: string;
   status: OrderStatus;

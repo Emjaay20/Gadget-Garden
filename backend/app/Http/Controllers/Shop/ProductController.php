@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Shop;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ProductResource;
 use App\Models\Product;
+use App\Models\Category;
 use App\Models\ProductUnit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -161,7 +162,12 @@ class ProductController extends Controller
         }
 
         if ($category = $filters['category'] ?? null) {
-            $query->whereHas('category', fn (Builder $q) => $q->where('slug', $category));
+            $slugs = match (true) {
+                $category === 'laptops' => Category::LAPTOPS,
+                in_array($category, Category::GAMING, true) => Category::GAMING,
+                default => [$category],
+            };
+            $query->whereHas('category', fn (Builder $q) => $q->whereIn('slug', $slugs));
         }
 
         if ($brands = $filters['brand'] ?? null) {

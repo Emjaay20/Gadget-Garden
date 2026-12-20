@@ -41,6 +41,7 @@ class OrderStatusChanged extends Notification implements ShouldQueue
             ->greeting("Hello {$this->order->contact_name},")
             ->line($body)
             ->line("Your reference is {$this->order->reference}.")
+            ->action('Track order', rtrim(config('shop.storefront_url'), '/').'/order/'.$this->order->reference)
             ->salutation('Gadgets Garden — Computer Village, Ikeja');
     }
 
@@ -67,7 +68,7 @@ class OrderStatusChanged extends Notification implements ShouldQueue
             ],
             Order::CANCELLED => [
                 'Your order has been cancelled',
-                'Your order has been cancelled. If you paid, a refund is being arranged — please reply to this email if you have not heard from us within two working days.',
+                'Your order has been cancelled. If you have already paid, contact us with your reference to request a refund review.',
             ],
             default => [
                 'An update on your order',

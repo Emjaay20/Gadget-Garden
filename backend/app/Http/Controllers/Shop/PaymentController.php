@@ -12,6 +12,7 @@ use App\Payments\SettlesPayments;
 use App\Payments\WebhookEvent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 
@@ -40,7 +41,15 @@ class PaymentController extends Controller
     public function initialize(Request $request): JsonResponse
     {
         $order = $this->orderFrom($request);
+        $result = Cache::lock('order:initialize:'.$order->id, 90)
+            ->get(fn () => $this->initializeLocked($order->refresh(), $request));
+        abort_if($result === false, 409, 'Payment setup is already in progress. Please refresh shortly.');
 
+        return $result;
+    }
+
+    private function initializeLocked(Order $order, Request $request): JsonResponse
+    {
         $request->validate(['amount' => ['nullable', 'integer', 'min:1']]);
 
         if ($order->status !== Order::PENDING_PAYMENT) {
@@ -52,18 +61,27 @@ class PaymentController extends Controller
             ]);
         }
 
+        if ($this->gateway->name() === 'disabled') {
+            abort(503, 'Online payments are not available yet. Please contact the store.');
+        }
+        if ($order->hasExpired()) {
+            abort(422, 'The payment deadline has passed. Please contact the store.');
+        }
         $requestedAmount = $this->requestedAmount($order, $request->integer('amount') ?: null);
 
         $existing = $order->payments()
             ->where('status', 'pending')
-            ->where('amount', $requestedAmount)
-            ->whereNotNull('account_number')
+            ->where('provider', $this->gateway->name())
+            ->where(fn ($q) => $q->whereNotNull('account_number')->orWhereNotNull('authorization_url'))
             // An expired account still accepts nothing, so a dead one must not be
             // handed back. A null expiry means the account does not expire.
             ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->first();
 
         if ($existing) {
+            if ($existing->amount !== $requestedAmount) {
+                abort(409, 'A payment request for ₦'.number_format($existing->amount).' is still active. Reopen that amount or wait for it to expire.');
+            }
             return response()->json(['data' => $this->instructionPayload($order, $existing)]);
         }
 
@@ -131,11 +149,9 @@ class PaymentController extends Controller
 
         $payment = $order->payments()->where('status', 'pending')->latest('id')->first();
 
-        if (! $payment) {
-            return response()->json(['data' => ['status' => $order->status]]);
+        if ($payment) {
+            $this->settler->settle($payment, $this->gateway->verify($payment));
         }
-
-        $this->settler->settle($payment, $this->gateway->verify($payment));
 
         $order->refresh();
 
@@ -340,7 +356,7 @@ class PaymentController extends Controller
             'payment_mode' => $order->payment_mode,
             'layaway_paid_amount' => (int) $order->layaway_paid_amount,
             'layaway_balance' => $order->layawayBalance(),
-            'layaway_minimum_payment' => $order->layaway_minimum_payment,
+            'layaway_minimum_payment' => $order->nextPaymentMinimum(),
             'layaway_due_at' => $order->layaway_due_at?->toIso8601String(),
         ];
     }
@@ -360,9 +376,7 @@ class PaymentController extends Controller
         }
 
         $balance = $order->layawayBalance();
-        $minimum = $order->layaway_paid_amount === 0
-            ? (int) $order->layaway_minimum_payment
-            : min((int) config('shop.layaway.minimum_payment'), $balance);
+        $minimum = $order->nextPaymentMinimum();
         $amount = $requested ?? $minimum;
 
         if ($amount < $minimum || $amount > $balance) {

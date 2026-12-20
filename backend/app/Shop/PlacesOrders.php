@@ -131,9 +131,12 @@ class PlacesOrders
     ): Order {
         return DB::transaction(function () use ($lines, $contact, $address, $zone, $offer, $coupon, $paymentMode) {
             $isLayaway = $paymentMode === Order::PAYMENT_MODE_LAYAWAY;
-            $reservedUntil = $isLayaway
-                ? now()->addDays((int) config('shop.layaway.term_days'))
-                : now()->addHours(config('shop.unpaid_order_ttl_hours'));
+            // A long reservation begins only when the deposit clears.
+            $dueAt = $isLayaway ? now()->addDays((int) config('shop.layaway.term_days')) : null;
+            $reservedUntil = now()->addHours(config('shop.unpaid_order_ttl_hours'));
+            if ($dueAt && $dueAt->lt($reservedUntil)) {
+                $reservedUntil = $dueAt;
+            }
 
             $customer = Customer::matchOrCreate(
                 $contact['name'],
@@ -156,7 +159,7 @@ class PlacesOrders
                 'placed_at' => now(),
                 'reserved_until' => $reservedUntil,
                 'payment_mode' => $paymentMode,
-                'layaway_due_at' => $isLayaway ? $reservedUntil : null,
+                'layaway_due_at' => $dueAt,
             ]);
 
             $order->save();
@@ -291,9 +294,9 @@ class PlacesOrders
      * touches units still held BY THIS ORDER — a machine that has since been
      * legitimately sold to someone else is left alone.
      */
-    public function release(Order $order, string $status, ?string $note = null): void
+    public function release(Order $order, string $status, ?string $note = null, bool $expiredOnly = false): void
     {
-        DB::transaction(function () use ($order, $status, $note) {
+        DB::transaction(function () use ($order, $status, $note, $expiredOnly) {
             /** @var Order $locked */
             $locked = Order::query()->lockForUpdate()->find($order->id);
 
@@ -308,6 +311,11 @@ class PlacesOrders
              | be able to collect it too.
              */
             if (! $locked || ! $locked->isHoldingStock()) {
+                return;
+            }
+
+            // Recheck under the settlement lock: a deposit can clear mid-sweep.
+            if ($expiredOnly && (! $locked->hasExpired() || $locked->layaway_paid_amount > 0)) {
                 return;
             }
 

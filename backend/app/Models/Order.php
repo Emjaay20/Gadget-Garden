@@ -165,6 +165,17 @@ class Order extends Model
         return max(0, (int) $this->total - (int) $this->layaway_paid_amount);
     }
 
+    public function nextPaymentMinimum(): ?int
+    {
+        if (! $this->isLayaway()) {
+            return null;
+        }
+
+        return min($this->layawayBalance(), $this->layaway_paid_amount > 0
+            ? (int) config('shop.layaway.minimum_payment')
+            : (int) $this->layaway_minimum_payment);
+    }
+
     /** Awaiting payment: the only state from which a customer can still pay. */
     public function isOpen(): bool
     {

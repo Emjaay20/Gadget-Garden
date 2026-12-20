@@ -1,6 +1,7 @@
 # Deploying Gadgets Garden
 
 Production uses [AetherHost automatic deployment from main](state/README.md).
+See [release checks and outstanding dependencies](release.md) before merging.
 The instructions below apply only to a separate, self-managed installation.
 
 ## Alternative Caddy installation
@@ -43,42 +44,11 @@ cd /srv/gadgetsgarden && ./deploy/deploy.sh
 Migrations run before the apps restart, so new code never meets the old schema.
 The script probes all three hosts afterwards and fails loudly if any is not 200.
 
-## Going live with Xendify
+## Payment activation
 
-The payment layer ships bound to `mock`, which settles orders on request and
-authenticates nothing. **Switching it on is four steps, in this order:**
-
-1. Set the merchant credentials in `backend/.env`:
-   ```
-   SHOP_PAYMENT_PROVIDER=xendify
-   SHOP_XENDIFY_SECRET_KEY=sk_live_…
-   SHOP_XENDIFY_WEBHOOK_KEY=…
-   SHOP_XENDIFY_PROVIDER=safehaven
-   ```
-2. Register the webhook with Xendify, pointing at:
-   ```
-   https://api.gadgetsgarden.ng/api/shop/payments/webhook/xendify
-   ```
-   The last path segment must match the gateway's `name()`, which is `xendify` —
-   not the bank partner.
-3. `php artisan config:cache` and restart the queue worker, or the old
-   configuration stays resident.
-4. Place a real ₦100 test order end to end and confirm the webhook arrives.
-
-### Two things about that webhook
-
-**The webhook key is the only lock on settlement.** Xendify authenticates with a
-static bearer token, not a per-request signature, and a body that clears it is
-believed without any outbound confirmation call. Treat it exactly like the secret
-key: never log it, rotate it if it is ever exposed.
-
-**It fails closed.** With `SHOP_XENDIFY_WEBHOOK_KEY` unset, every webhook is
-rejected with a 401 and nothing settles. That is deliberate — a misconfigured
-deploy should stop taking orders, not start accepting anonymous ones.
-
-Once a real provider is bound, `POST /api/shop/payments/mock-settle` returns 404,
-and the storefront's "simulate payment" controls disappear on their own because
-they hide off that 404. There is no environment flag to remember.
+Leave `SHOP_PAYMENT_PROVIDER=disabled` until Bachs.io has its own tested gateway
+and webhook handler. The legacy Xendify integration is not a substitute. A
+`mock` gateway is for local development and testing only.
 
 ## Where things live
 

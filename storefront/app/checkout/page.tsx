@@ -3,7 +3,9 @@ import { Suspense } from "react";
 
 import { CheckoutForm } from "@/components/shop/checkout-form";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getDeliveryZones } from "@/lib/api";
+import Link from "next/link";
+import { BUSINESS } from "@/lib/business";
+import { getCheckoutOptions, getDeliveryZones } from "@/lib/api";
 
 export const metadata: Metadata = {
   title: "Checkout",
@@ -26,7 +28,26 @@ export default function CheckoutPage() {
 }
 
 async function Zones() {
+  const options = await getCheckoutOptions();
+  if (!options.enabled)
+    return (
+      <section className="my-8 space-y-5 rounded-xl border bg-card p-6">
+        <h2 className="text-xl font-semibold">Order with the store</h2>
+        <p>
+          Online payments are not available yet. Your cart is saved on this
+          device. No order or reservation has been made.
+        </p>
+        <div className="flex flex-wrap items-center gap-5">
+          <a href={BUSINESS.whatsappUrl} className="garden-button">
+            Contact us on WhatsApp
+          </a>
+          <Link href="/cart" className="garden-link">
+            Return to cart
+          </Link>
+        </div>
+      </section>
+    );
   const zones = await getDeliveryZones();
 
-  return <CheckoutForm zones={zones} />;
+  return <CheckoutForm options={options} zones={zones} />;
 }

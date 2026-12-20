@@ -11,15 +11,16 @@
 */
 
 return [
+    'storefront_url' => env('STOREFRONT_URL', env('APP_URL', 'http://localhost:3000')),
 
     /*
-     | `mock` in development, `xendify` in production.
+     | Mock payments are for development and automated tests only.
      |
      | The mock authenticates NOTHING, so a local webhook body settles an order on
      | its own. That is the point of it — and the reason it must never be the bound
      | provider anywhere real.
      */
-    'provider' => env('SHOP_PAYMENT_PROVIDER', 'mock'),
+    'provider' => env('SHOP_PAYMENT_PROVIDER', in_array(env('APP_ENV'), ['local', 'testing'], true) ? 'mock' : 'disabled'),
 
     /*
      | How long an unpaid order holds its reserved machines before

@@ -37,10 +37,20 @@ class CatalogueController extends Controller
             ->whereHas('products', $buyable)
             ->get();
 
-        return response()->json([
-            'data' => CategoryResource::collection($categories)->resolve(),
-            'meta' => ['total' => $categories->count()],
-        ]);
+        $links = collect(CategoryResource::collection($categories)->resolve());
+        foreach (['gaming' => ['Gaming laptops', Category::GAMING], 'laptops' => ['Laptops', Category::LAPTOPS]] as $slug => [$name, $slugs]) {
+            $members = $categories->whereIn('slug', $slugs);
+            if ($members->isEmpty()) {
+                continue;
+            }
+            $links = $links->whereNotIn('slug', $slug === 'gaming' ? Category::GAMING : [$slug]);
+            $links->prepend([
+                'id' => 'collection-'.$slug, 'slug' => $slug, 'name' => $name,
+                'description' => null, 'product_count' => $members->sum('products_count'),
+            ]);
+        }
+
+        return response()->json(['data' => $links->values(), 'meta' => ['total' => $links->count()]]);
     }
 
     /** GET /api/shop/delivery-zones */
@@ -52,5 +62,14 @@ class CatalogueController extends Controller
             'data' => DeliveryZoneResource::collection($zones)->resolve(),
             'meta' => ['total' => $zones->count()],
         ]);
+    }
+
+    public function checkoutOptions(): JsonResponse
+    {
+        return response()->json(['data' => [
+            'enabled' => config('shop.provider') !== 'disabled',
+            'layaway' => config('shop.layaway'),
+            'hold_hours' => (int) config('shop.unpaid_order_ttl_hours'),
+        ]]);
     }
 }

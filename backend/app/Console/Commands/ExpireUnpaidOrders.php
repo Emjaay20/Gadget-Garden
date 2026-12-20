@@ -28,7 +28,7 @@ class ExpireUnpaidOrders extends Command
 
     public function handle(PlacesOrders $orders): int
     {
-        $expired = Order::query()->expired()->get();
+        $expired = Order::query()->expired()->where('layaway_paid_amount', 0)->get();
 
         if ($expired->isEmpty()) {
             $this->info('Nothing to expire.');
@@ -60,6 +60,7 @@ class ExpireUnpaidOrders extends Command
                 $order,
                 Order::CANCELLED,
                 'Released automatically — payment not received within the hold period.',
+                expiredOnly: true,
             );
 
             // Worth a log line: an expiring order is a sale that did not happen,

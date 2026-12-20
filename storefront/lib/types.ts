@@ -161,6 +161,7 @@ export type Order = {
   placed_at: string | null;
   paid_at: string | null;
   /** When the hold on any serialized machines runs out. */
+  hold_expired: boolean;
   reserved_until: string | null;
   address?: {
     line1: string;

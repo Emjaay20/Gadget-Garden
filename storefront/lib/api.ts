@@ -19,12 +19,8 @@ import type {
  * request paths into the browser bundle. The storefront's data all flows through
  * Server Components, so nothing here should ever be reachable from the client.
  *
- * NOTE ON CACHING — Next 16 does NOT cache `fetch` by default, and an uncached
- * read that is not wrapped in `<Suspense>` (or marked `use cache`) is a build
- * error. These functions are deliberately uncached: `available_count` is the
- * difference between selling a laptop and selling one that is already gone.
- * Callers wrap them in Suspense and render a skeleton, which is also the better
- * experience.
+ * Only public catalogue grids and product descriptions are shared briefly.
+ * Never cache searches, checkout, customer, order or wishlist responses.
  */
 
 const API_URL = process.env.API_URL ?? "http://localhost:8000/api";
@@ -42,16 +38,51 @@ export class ApiError extends Error {
 
 type ApiEnvelope<T> = { data: T; meta?: unknown };
 
-async function request<T>(
-  path: string,
-  init?: RequestInit,
-): Promise<ApiEnvelope<T>> {
+// Next proxies every shopper through one Laravel client. Collapse bursts of
+// identical reads per worker, with a hard expiry (no stale stock on errors).
+// Checkout always revalidates prices and stock in Laravel under lock.
+const publicGrids = new Set([
+  "/shop/categories",
+  "/shop/products/filters",
+  "/shop/products",
+  "/shop/products?sort=featured&per_page=24",
+  "/shop/products?category=laptops",
+  "/shop/products?category=gaming",
+  "/shop/products?category=accessories",
+]);
+const recent = new Map<
+  string,
+  { until: number; result: Promise<ApiEnvelope<unknown>> }
+>();
+
+function request<T>(path: string): Promise<ApiEnvelope<T>> {
+  const product = /^\/shop\/products\/[a-z0-9-]{1,160}$/.test(path);
+  if ((!publicGrids.has(path) && !product) || process.env.NODE_ENV !== "production")
+    return read<T>(path);
+
+  const existing = recent.get(path);
+  if (existing && existing.until > Date.now())
+    return existing.result as Promise<ApiEnvelope<T>>;
+
+  const result = read<T>(path).catch((error) => {
+    if (recent.get(path)?.result === result) recent.delete(path);
+    throw error;
+  });
+  // Bound memory even when callers request many different product slugs.
+  if (recent.size >= 64) {
+    const oldest = recent.keys().next();
+    if (!oldest.done) recent.delete(oldest.value);
+  }
+  recent.set(path, { until: Date.now() + 5000, result });
+  return result;
+}
+
+async function read<T>(path: string): Promise<ApiEnvelope<T>> {
   let response: Response;
 
   try {
     response = await fetch(`${API_URL}${path}`, {
-      ...init,
-      headers: { Accept: "application/json", ...init?.headers },
+      headers: { Accept: "application/json" },
       cache: "no-store",
     });
   } catch (error) {
@@ -164,9 +195,13 @@ export async function getDeliveryZones(): Promise<DeliveryZone[]> {
   return data;
 }
 
-export async function getSharedWishlist(slug: string): Promise<Wishlist | null> {
+export async function getSharedWishlist(
+  slug: string,
+): Promise<Wishlist | null> {
   try {
-    const { data } = await request<Wishlist>(`/shop/wishlists/${encodeURIComponent(slug)}`);
+    const { data } = await request<Wishlist>(
+      `/shop/wishlists/${encodeURIComponent(slug)}`,
+    );
     return data;
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return null;
@@ -194,4 +229,19 @@ export async function getOrder(reference: string): Promise<Order | null> {
 
     throw error;
   }
+}
+
+export type CheckoutOptions = {
+  enabled: boolean;
+  hold_hours: number;
+  layaway: {
+    enabled: boolean;
+    deposit_percent: number;
+    minimum_payment: number;
+    term_days: number;
+  };
+};
+
+export async function getCheckoutOptions(): Promise<CheckoutOptions> {
+  return (await request<CheckoutOptions>("/shop/checkout-options")).data;
 }

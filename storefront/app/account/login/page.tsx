@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowRight, CheckCircle2, Loader2, ShieldCheck, Tag } from "lucide-react";
+import { CheckCircle2, Loader2, ShieldCheck, Tag } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,8 +34,8 @@ export default function CustomerLoginPage() {
         await registerCustomer({ name, email, phone, password });
       }
       router.push("/account");
-    } catch (err: any) {
-      setError(err.message || "Authentication failed.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Authentication failed.");
       setIsLoading(false);
     }
   }
@@ -89,7 +89,10 @@ export default function CustomerLoginPage() {
         {mode === "register" && (
           <div className="mt-4 flex items-center gap-2 rounded-lg bg-emerald-500/10 p-3 text-xs text-emerald-700 dark:text-emerald-300">
             <Tag className="size-4 shrink-0" />
-            <span>New accounts get <strong>₦5,000 off</strong> first laptop purchase with code <strong>WELCOME5K</strong></span>
+            <span>
+              New accounts get <strong>₦5,000 off</strong> first laptop purchase
+              with code <strong>WELCOME5K</strong>
+            </span>
           </div>
         )}
 
@@ -137,8 +140,18 @@ export default function CustomerLoginPage() {
           <div className="grid gap-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="auth-password">Password</Label>
+              {mode === "login" && (
+                <Link
+                  href="/account/recover"
+                  className="text-xs text-primary underline underline-offset-4"
+                >
+                  Forgot password?
+                </Link>
+              )}
               {mode === "register" && (
-                <span className="text-[11px] text-muted-foreground">Min 8 characters</span>
+                <span className="text-[11px] text-muted-foreground">
+                  Min 8 characters
+                </span>
               )}
             </div>
             <Input
@@ -158,7 +171,12 @@ export default function CustomerLoginPage() {
             </div>
           )}
 
-          <Button type="submit" size="lg" className="w-full mt-2 font-semibold" disabled={isLoading}>
+          <Button
+            type="submit"
+            size="lg"
+            className="w-full mt-2 font-semibold"
+            disabled={isLoading}
+          >
             {isLoading ? (
               <>
                 <Loader2 className="size-4 animate-spin mr-2" />

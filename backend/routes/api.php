@@ -14,6 +14,7 @@ use App\Http\Controllers\Shop\AiAssistantController;
 use App\Http\Controllers\Shop\CatalogueController;
 use App\Http\Controllers\Shop\CouponController;
 use App\Http\Controllers\Shop\CustomerAuthController;
+use App\Http\Controllers\Shop\CustomerPasswordController;
 use App\Http\Controllers\Shop\OfferController as ShopOfferController;
 use App\Http\Controllers\Shop\OrderController;
 use App\Http\Controllers\Shop\PaymentController;
@@ -49,14 +50,10 @@ Route::get('/ready', function () {
 */
 
 /*
-| Public storefront. No auth by design — there are no customer accounts.
-|
-| Throttled because these are the only endpoints an anonymous caller can reach,
-| and the catalogue query does real work (correlated subqueries, json extraction
-| for the spec filters). 60/minute is far above a human browsing and well below
-| anything that would hurt.
+| The internal Next server reads the public catalogue for the whole store.
+| Keep its budget separate from logins, write operations and private links.
 */
-Route::middleware('throttle:60,1')->prefix('shop')->group(function () {
+Route::middleware('throttle:300,1,catalogue')->prefix('shop')->group(function () {
     // Before the {slug} route, or "filters" is read as a product slug.
     Route::get('/products/filters', [ProductController::class, 'filters']);
     Route::get('/products', [ProductController::class, 'index']);
@@ -64,7 +61,10 @@ Route::middleware('throttle:60,1')->prefix('shop')->group(function () {
 
     Route::get('/categories', [CatalogueController::class, 'categories']);
     Route::get('/delivery-zones', [CatalogueController::class, 'deliveryZones']);
+    Route::get('/checkout-options', [CatalogueController::class, 'checkoutOptions']);
+});
 
+Route::middleware('throttle:60,1,shop')->prefix('shop')->group(function () {
     // Re-prices and re-checks a cart. Not a mutation, despite the verb.
     Route::post('/cart', [OrderController::class, 'validateCart']);
 
@@ -73,6 +73,8 @@ Route::middleware('throttle:60,1')->prefix('shop')->group(function () {
 
     // Customer auth (public)
     Route::post('/auth/register', [CustomerAuthController::class, 'register']);
+    Route::post('/auth/forgot-password', [CustomerPasswordController::class, 'requestLink'])->middleware('throttle:8,1,forgot');
+    Route::post('/auth/reset-password', [CustomerPasswordController::class, 'reset'])->middleware('throttle:10,1,reset');
     Route::post('/auth/login', [CustomerAuthController::class, 'login']);
 
     Route::get('/orders/{reference}', [OrderController::class, 'show']);
@@ -103,7 +105,7 @@ Route::middleware(['auth:sanctum'])->prefix('shop')->group(function () {
 | browsing — a script hammering it would hold machines off the shelf even while
 | failing.
 */
-Route::middleware('throttle:10,1')->group(function () {
+Route::middleware('throttle:10,1,checkout')->group(function () {
     Route::post('/shop/orders', [OrderController::class, 'store']);
 
     // Minting a virtual account is an outbound call to the provider.
@@ -115,8 +117,8 @@ Route::middleware('throttle:10,1')->group(function () {
      | provider. The storefront polls every 6s, well inside this.
      */
     Route::post('/shop/payments/verify', [PaymentController::class, 'verify'])
-        ->withoutMiddleware('throttle:10,1')
-        ->middleware('throttle:30,1');
+        ->withoutMiddleware('throttle:10,1,checkout')
+        ->middleware('throttle:payment-poll');
 
     // Customer offers.
     Route::post('/shop/offers', [ShopOfferController::class, 'store']);

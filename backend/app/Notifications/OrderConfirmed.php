@@ -63,7 +63,7 @@ class OrderConfirmed extends Notification implements ShouldQueue
         $message
             ->line('**Total paid: '.$this->naira($this->order->total).'**')
             ->line('We will be in touch with delivery details shortly.')
-            ->action('View Order Status & Tracking', url("/order/{$this->order->reference}"))
+            ->action('View order status', rtrim(config('shop.storefront_url'), '/').'/order/'.$this->order->reference)
             ->salutation('Gadgets Garden — Computer Village, Ikeja');
 
         return $message;

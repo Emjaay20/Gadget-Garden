@@ -63,9 +63,15 @@ export function SiteFooter() {
 
           <FooterColumn title="Buying here">
             <FooterLink href="/#how-it-works">How it works</FooterLink>
-            <FooterLink href="/#warranty">Warranty</FooterLink>
-            <FooterLink href="/#delivery">Delivery</FooterLink>
-            <FooterLink href="/#terms">Payment &amp; trade-ins</FooterLink>
+            <FooterLink href="/buying#warranty">Warranty</FooterLink>
+            <FooterLink href="/buying#delivery">Delivery</FooterLink>
+            <FooterLink href="/buying#instalments">
+              Reservations &amp; payments
+            </FooterLink>
+            <FooterLink href="/buying#warranty">
+              Returns &amp; refunds
+            </FooterLink>
+            <FooterLink href="/buying#privacy">Privacy</FooterLink>
           </FooterColumn>
         </div>
 

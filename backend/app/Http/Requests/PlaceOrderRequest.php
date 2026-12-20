@@ -39,7 +39,7 @@ class PlaceOrderRequest extends FormRequest
             // over formatting costs a sale; staff can read any of these.
             'contact.phone' => ['required', 'string', 'max:32'],
 
-            'delivery_zone' => ['required', 'string', 'exists:delivery_zones,slug'],
+            'delivery_zone' => ['required', 'string', 'exists:delivery_zones,slug,is_active,true'],
             'offer_reference' => ['nullable', 'string', 'max:20', 'exists:offers,reference'],
             'coupon_code' => ['nullable', 'string', 'max:50'],
             'payment_mode' => ['nullable', 'in:full,layaway'],

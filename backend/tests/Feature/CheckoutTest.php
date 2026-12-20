@@ -65,6 +65,25 @@ class CheckoutTest extends TestCase
 
     /* ------------------------------------------------------------- pricing */
 
+    public function test_paused_delivery_zone_cannot_be_used_for_new_orders(): void
+    {
+        $this->zone->update(['is_active' => false]);
+        $unit = $this->laptop();
+        $this->postJson('/api/shop/orders', $this->payload([['product_unit_id' => $unit->id]]))
+            ->assertUnprocessable()->assertJsonValidationErrors(['delivery_zone']);
+        $this->assertSame(ProductUnit::STATUS_AVAILABLE, $unit->fresh()->status);
+    }
+
+    public function test_disabled_payments_never_reserve_stock(): void
+    {
+        config(['shop.provider' => 'disabled']);
+        $unit = $this->laptop();
+        $this->getJson('/api/shop/checkout-options')->assertJsonPath('data.enabled', false);
+        $this->postJson('/api/shop/orders', $this->payload([['product_unit_id' => $unit->id]]))->assertStatus(503);
+        $this->assertSame(ProductUnit::STATUS_AVAILABLE, $unit->fresh()->status);
+        $this->assertDatabaseCount('orders', 0);
+    }
+
     public function test_an_order_is_priced_from_the_database(): void
     {
         $unit = $this->laptop(620_000);

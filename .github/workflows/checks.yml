@@ -1,0 +1,73 @@
+name: Store checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: gadgetsgarden_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      APP_ENV: testing
+      APP_URL: http://127.0.0.1:8109
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_DATABASE: gadgetsgarden_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: ci
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          extensions: pdo_pgsql, mbstring, intl, bcmath, gd
+          coverage: none
+      - name: Check launch scripts
+        run: |
+          bash -n deploy/docker/entrypoint.sh
+          bash -n deploy/state/check-backups.sh
+          echo "APP_KEY=base64:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - name: Run backend suite on disposable PostgreSQL
+        working-directory: backend
+        run: |
+          composer install --no-interaction --prefer-dist
+          php artisan test --compact
+          php artisan migrate --no-interaction
+          php artisan db:seed --class=CatalogueSeeder
+      - name: Build and test apps
+        run: |
+          for app in ai-service backoffice storefront; do
+            npm ci --prefix "$app"
+            npm run build --prefix "$app"
+          done
+          npm test --prefix ai-service
+          node --experimental-strip-types --test backoffice/tests/listing-import.test.mjs
+      - name: Smoke-test seeded storefront with payments paused
+        run: |
+          SHOP_PAYMENT_PROVIDER=disabled php backend/artisan serve --host=127.0.0.1 --port=8109 --no-reload &
+          api=$!
+          API_URL=http://127.0.0.1:8109/api storefront/node_modules/.bin/next start storefront -H 127.0.0.1 -p 3109 &
+          shop=$!
+          trap 'kill "$api" "$shop" || true' EXIT
+          curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:8109/api/ready
+          curl -fsS --retry 8 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:3109/account/login
+          node deploy/check-store.mjs

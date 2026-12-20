@@ -13,6 +13,12 @@ class Category extends Model
 {
     use HasFactory;
 
+    // Public collections span historical and current inventory categories.
+    // Keep their original IDs and staff reporting intact.
+    public const GAMING = ['gaming', 'gaming-laptop', 'gaming-laptops'];
+
+    public const LAPTOPS = ['laptops', 'laptop', 'business-laptop', 'business-laptops', 'workstation', 'workstations', ...self::GAMING];
+
     protected function casts(): array
     {
         return ['is_active' => 'boolean'];

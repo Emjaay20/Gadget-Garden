@@ -5,9 +5,14 @@ set -euo pipefail
 : "${APP_KEY:?Missing the existing Laravel key}" "${APP_URL:?}" "${DB_HOST:?}" "${DB_DATABASE:?}" "${DB_USERNAME:?}" "${DB_PASSWORD:?}"
 : "${GG_MEDIA_TOKEN:?}" "${GG_STATE_CERT:?Missing pinned state certificate}"
 export APP_ENV=production APP_DEBUG=false APP_NAME="Gadgets Garden"
+export LOG_CHANNEL="${LOG_CHANNEL:-stderr}" LOG_LEVEL="${LOG_LEVEL:-warning}"
 export DB_CONNECTION=pgsql DB_SSLMODE=verify-full DB_SSLROOTCERT=/run/gg-state.crt
 export CACHE_STORE=database QUEUE_CONNECTION=database SESSION_DRIVER=database
 export SHOP_PAYMENT_PROVIDER="${SHOP_PAYMENT_PROVIDER:-disabled}" MAIL_MAILER="${MAIL_MAILER:-log}"
+if [[ "$SHOP_PAYMENT_PROVIDER" == mock ]]; then
+    echo "Refusing to run the mock payment provider in production." >&2
+    exit 1
+fi
 export MAIL_FROM_ADDRESS="${MAIL_FROM_ADDRESS:-hello@gadgetsgarden.ng}"
 export GG_MEDIA_URL=https://gg-media:8443
 

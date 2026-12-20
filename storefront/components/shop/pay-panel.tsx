@@ -18,6 +18,7 @@ import {
   initializePayment,
   mockSettle,
   verifyPayment,
+  ShopError,
   type PaymentInstruction,
 } from "@/lib/shop-client";
 import { cn } from "@/lib/utils";
@@ -25,23 +26,6 @@ import { cn } from "@/lib/utils";
 /** How often to ask the provider whether the transfer landed. */
 const POLL_MS = 6_000;
 
-/**
- * The pay screen: a bank account to transfer to, and a poll waiting for it.
- *
- * ─────────────────────────────────────────────────────────────────────────────
- * THIS IS NOT A REDIRECT CHECKOUT.
- *
- * Xendify mints a dedicated virtual account per order. The customer leaves,
- * opens their own banking app, transfers, and comes back — possibly hours later.
- * So the interface is a set of details to copy, not a payment form, and the
- * whole thing has to survive being closed and reopened. Nothing here holds state
- * the server does not also hold.
- *
- * The poll is a read of PROVIDER truth via the server. The browser is never
- * trusted to report its own payment; clicking nothing at all still settles the
- * order, because the provider's webhook does that independently.
- * ─────────────────────────────────────────────────────────────────────────────
- */
 export function PayPanel({
   reference,
   total,
@@ -62,26 +46,39 @@ export function PayPanel({
   layawayDueAt?: string | null;
 }) {
   const router = useRouter();
-  const [instruction, setInstruction] = useState<PaymentInstruction | null>(null);
+  const [instruction, setInstruction] = useState<PaymentInstruction | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState(initialStatus);
 
-  // Ask for the account once on mount. Repeated calls are safe — the server
-  // returns the same account — but there is no reason to make them.
+  const minimum = layawayMinimumPayment ?? total;
+  const balance = layawayBalance ?? total;
+  const [amount, setAmount] = useState(String(minimum));
+  const [confirmed, setConfirmed] = useState<number | null>(null);
+  const choosing = paymentMode === "layaway" && confirmed === null;
+  const valid =
+    Number.isSafeInteger(Number(amount)) &&
+    Number(amount) >= minimum &&
+    Number(amount) <= balance;
+  const isSettled = status !== "pending_payment";
   useEffect(() => {
+    if (isSettled || choosing) return;
     let cancelled = false;
 
-    initializePayment(reference, paymentMode === "layaway" ? layawayMinimumPayment ?? undefined : undefined)
+    initializePayment(reference, confirmed ?? undefined)
       .then((data) => {
         if (!cancelled) {
           setInstruction(data);
           setStatus(data.status);
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!cancelled) {
           setError(
-            "We could not set up your payment just now. Refresh the page, or message us and we will sort it out.",
+            err instanceof ShopError && [409, 422, 503].includes(err.status)
+              ? err.message
+              : "We could not set up your payment. Refresh or contact the store.",
           );
         }
       });
@@ -89,25 +86,24 @@ export function PayPanel({
     return () => {
       cancelled = true;
     };
-  }, [reference, paymentMode, layawayMinimumPayment]);
+  }, [reference, confirmed, choosing, isSettled]);
 
-  const isSettled = status !== "pending_payment";
-
-  /*
-   * Poll while waiting.
-   *
-   * `setInterval` rather than a recursive timeout so a slow response cannot
-   * stack calls, and the interval is torn down the moment the order settles —
-   * polling a paid order forever is a real cost on a mobile connection.
-   */
   useEffect(() => {
-    if (isSettled || error) return;
-
+    if (isSettled || error || !instruction) return;
+    let checking = false;
+    let stopped = false;
     const id = setInterval(async () => {
+      if (checking || document.hidden) return;
+      checking = true;
       try {
         const result = await verifyPayment(reference);
+        if (stopped) return;
 
-        if (result.status !== "pending_payment" || (paymentMode === "layaway" && (result.order?.layaway_paid_amount ?? 0) > layawayPaidAmount)) {
+        if (
+          result.status !== "pending_payment" ||
+          (paymentMode === "layaway" &&
+            (result.order?.layaway_paid_amount ?? 0) > layawayPaidAmount)
+        ) {
           setStatus(result.status);
           // Re-render the server component so the whole page reflects the new
           // status, not just this panel.
@@ -116,11 +112,24 @@ export function PayPanel({
       } catch {
         // A failed poll is not a failed payment — the money may be fine and the
         // network merely flaky. Stay quiet and try again on the next tick.
+      } finally {
+        checking = false;
       }
     }, POLL_MS);
 
-    return () => clearInterval(id);
-  }, [reference, isSettled, error, router, paymentMode, layawayPaidAmount]);
+    return () => {
+      stopped = true;
+      clearInterval(id);
+    };
+  }, [
+    reference,
+    isSettled,
+    error,
+    router,
+    paymentMode,
+    layawayPaidAmount,
+    instruction,
+  ]);
 
   if (error) {
     return (
@@ -133,6 +142,60 @@ export function PayPanel({
 
   if (isSettled) {
     return <Settled status={status} />;
+  }
+
+  if (choosing) {
+    return (
+      <form
+        className="space-y-4 rounded-xl border bg-card p-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (valid) setConfirmed(Number(amount));
+        }}
+      >
+        <h2 className="text-xl font-semibold">
+          {layawayPaidAmount ? "Make another payment" : "Choose your deposit"}
+        </h2>
+        <p>
+          Paid {naira(layawayPaidAmount)} · Balance {naira(balance)}
+        </p>
+        {layawayDueAt && (
+          <p className="text-sm text-muted-foreground">
+            Full balance due by{" "}
+            {new Date(layawayDueAt).toLocaleDateString("en-NG", {
+              timeZone: "Africa/Lagos",
+            })}
+            .
+          </p>
+        )}
+        <label className="block text-sm">
+          Amount in naira (minimum {naira(minimum)})
+          <input
+            className="mt-2 h-11 w-full rounded-md border px-3"
+            type="number"
+            inputMode="numeric"
+            required
+            min={minimum}
+            max={balance}
+            step={1}
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="garden-link"
+          onClick={() => setAmount(String(balance))}
+        >
+          Use full balance
+        </button>
+        <Button type="submit" className="h-11 w-full" disabled={!valid}>
+          {valid
+            ? "Continue with " + naira(Number(amount))
+            : "Check the amount"}
+        </Button>
+      </form>
+    );
   }
 
   if (!instruction) {
@@ -154,7 +217,9 @@ export function PayPanel({
           You will be taken to our payment provider to complete this securely.
         </p>
         <Button asChild size="lg" className="mt-4 w-full">
-          <a href={instruction.authorization_url}>Pay {naira(total)}</a>
+          <a href={instruction.authorization_url}>
+            Pay {naira(instruction.amount ?? total)}
+          </a>
         </Button>
       </div>
     );
@@ -165,8 +230,31 @@ export function PayPanel({
       {paymentMode === "layaway" && (
         <div className="border-amber-500/30 bg-amber-500/5 rounded-xl border p-5">
           <p className="font-medium">Your reserved-device payment plan</p>
-          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-muted-foreground">Paid so far</dt><dd className="gg-numeric mt-1 font-semibold">{naira(layawayPaidAmount)}</dd></div><div><dt className="text-muted-foreground">Balance left</dt><dd className="gg-numeric mt-1 font-semibold">{naira(layawayBalance ?? total)}</dd></div></dl>
-          {layawayDueAt && <p className="mt-3 text-xs text-muted-foreground">Complete the balance by {new Date(layawayDueAt).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })}. We dispatch once the total is paid.</p>}
+          <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <dt className="text-muted-foreground">Paid so far</dt>
+              <dd className="gg-numeric mt-1 font-semibold">
+                {naira(layawayPaidAmount)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Balance left</dt>
+              <dd className="gg-numeric mt-1 font-semibold">
+                {naira(layawayBalance ?? total)}
+              </dd>
+            </div>
+          </dl>
+          {layawayDueAt && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Complete the balance by{" "}
+              {new Date(layawayDueAt).toLocaleDateString("en-NG", {
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+              . We dispatch once the total is paid.
+            </p>
+          )}
         </div>
       )}
       <div className="border-border overflow-hidden rounded-xl border">
@@ -183,18 +271,31 @@ export function PayPanel({
           />
           <Row label="Bank" value={instruction.bank_name ?? "—"} />
           <Row label="Account name" value={instruction.account_name ?? "—"} />
-          <CopyRow label="Amount" value={String(instruction.amount ?? total)} display={naira(instruction.amount ?? total)} />
+          <CopyRow
+            label="Amount"
+            value={String(instruction.amount ?? total)}
+            display={naira(instruction.amount ?? total)}
+          />
 
           <p className="text-muted-foreground border-t pt-4 text-xs text-pretty">
             This account belongs to your order alone — transfer the exact amount
-            from any bank app. We confirm it automatically, usually within a minute.
+            from any bank app. We confirm it automatically, usually within a
+            minute.
           </p>
         </div>
       </div>
 
       <Waiting />
-      {instruction.expires_at && <Countdown expiresAt={instruction.expires_at} />}
-      <DevSettle reference={reference} amount={instruction.amount ?? total} onSettled={() => router.refresh()} />
+      {instruction.expires_at && (
+        <Countdown expiresAt={instruction.expires_at} />
+      )}
+      {instruction.provider === "mock" && (
+        <DevSettle
+          reference={reference}
+          amount={instruction.amount ?? total}
+          onSettled={() => router.refresh()}
+        />
+      )}
     </div>
   );
 }
@@ -229,9 +330,12 @@ function CopyRow({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Clear the pending reset if the component goes away mid-flash.
-  useEffect(() => () => {
-    if (timer.current) clearTimeout(timer.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
 
   const copy = useCallback(async () => {
     try {
@@ -310,8 +414,8 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
   if (remaining <= 0) {
     return (
       <p className="text-muted-foreground text-xs text-pretty">
-        This payment window has closed. Refresh the page to get fresh details, or
-        message us.
+        This payment window has closed. Refresh the page to get fresh details,
+        or message us.
       </p>
     );
   }
@@ -336,8 +440,8 @@ function Settled({ status }: { status: string }) {
       <div className="border-destructive/30 bg-destructive/5 rounded-xl border p-5">
         <p className="font-medium">That transfer did not go through</p>
         <p className="text-muted-foreground mt-1 text-sm text-pretty">
-          Nothing has been taken. Your items are still held for a while — refresh
-          to try again, or message us and we will help.
+          Nothing has been taken. Your items are still held for a while —
+          refresh to try again, or message us and we will help.
         </p>
       </div>
     );
@@ -410,11 +514,25 @@ function DevSettle({
         provider is configured.
       </p>
       <div className="mt-3 flex gap-2">
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => run("success")}>
-          {busy ? <Loader2 className="size-3.5 animate-spin" /> : <RefreshCw className="size-3.5" />}
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={() => run("success")}
+        >
+          {busy ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <RefreshCw className="size-3.5" />
+          )}
           Simulate paid
         </Button>
-        <Button size="sm" variant="ghost" disabled={busy} onClick={() => run("failed")}>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => run("failed")}
+        >
           Simulate failure
         </Button>
       </div>
