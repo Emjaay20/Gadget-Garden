@@ -23,7 +23,9 @@ async function page(path, ...markers) {
 }
 
 const grids = [
-  ["/", "hp-elitebook-840-g8"],
+  // Home only shows four laptops. Check a featured fixture, not a product
+  // whose position depends on the timestamps of the seeding run.
+  ["/", 'href="/product/alienware-x15-r1"'],
   ["/shop", 'href="/product/hp-elitebook-840-g8"'],
   ["/shop?category=laptops", 'href="/product/dell-latitude-7420"'],
   ["/shop?category=gaming", 'href="/product/alienware-x15-r1"'],

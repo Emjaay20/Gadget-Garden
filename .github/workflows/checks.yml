@@ -45,7 +45,9 @@ jobs:
         run: |
           bash -n deploy/docker/entrypoint.sh
           bash -n deploy/state/check-backups.sh
-          echo "APP_KEY=base64:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+          test_key="base64:$(openssl rand -base64 32)"
+          echo "::add-mask::$test_key"
+          echo "APP_KEY=$test_key" >> "$GITHUB_ENV"
       - name: Run backend suite on disposable PostgreSQL
         working-directory: backend
         run: |
